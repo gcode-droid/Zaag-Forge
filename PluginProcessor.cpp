@@ -1,0 +1,150 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+namespace
+{
+constexpr double twoPi = juce::MathConstants<double>::twoPi;
+static float softClip (float x) { return std::tanh (x); }
+}
+
+ZaagForgeAudioProcessor::ZaagForgeAudioProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      parameters (*this, nullptr, "PARAMETERS", createParameterLayout())
+{}
+
+ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createParameterLayout()
+{
+    std::vector<std::unique_ptr<juce::RangedAudioParameter>> p;
+    auto add = [&p] (const char* id, const char* name, float lo, float hi, float def, float step = 0.0f)
+    {
+        p.push_back (std::make_unique<juce::AudioParameterFloat> (id, name,
+            juce::NormalisableRange<float> (lo, hi, step), def));
+    };
+    add ("pitch", "PITCH", 30.0f, 100.0f, 48.0f, 0.1f);
+    add ("drop", "PITCH DROP", 0.0f, 48.0f, 30.0f, 0.1f);
+    add ("punch", "PUNCH", 0.0f, 1.0f, 0.72f, 0.001f);
+    add ("decay", "DECAY", 0.15f, 2.5f, 0.85f, 0.001f);
+    add ("tail", "TAIL", 0.0f, 1.0f, 0.8f, 0.001f);
+    add ("grit", "GRIT", 0.0f, 1.0f, 0.68f, 0.001f);
+    add ("fold", "FOLD", 0.0f, 1.0f, 0.35f, 0.001f);
+    add ("sub", "SUB", 0.0f, 1.0f, 0.55f, 0.001f);
+    add ("tone", "TONE", 500.0f, 14000.0f, 8500.0f, 1.0f);
+    add ("output", "OUTPUT", -18.0f, 6.0f, -3.0f, 0.01f);
+    return { p.begin(), p.end() };
+}
+
+void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
+{
+    sr = sampleRate;
+    age = 99.0;
+    phase = tailPhase = subPhase = lfoPhase = 0.0;
+    lastOut = 0.0f;
+}
+
+bool ZaagForgeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::mono()
+        || layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+void ZaagForgeAudioProcessor::trigger (int note, float vel)
+{
+    currentNote = (float) note;
+    velocity = juce::jlimit (0.0f, 1.0f, vel);
+    age = 0.0;
+    phase = tailPhase = subPhase = lfoPhase = 0.0;
+}
+
+float ZaagForgeAudioProcessor::renderSample()
+{
+    const float pitch = value ("pitch");
+    const float drop = value ("drop");
+    const float punch = value ("punch");
+    const float decay = value ("decay");
+    const float tail = value ("tail");
+    const float grit = value ("grit");
+    const float fold = value ("fold");
+    const float sub = value ("sub");
+    const float tone = value ("tone");
+    const float outDb = value ("output");
+
+    const double t = age;
+    const float env = (float) std::exp (-t * (4.8 / decay));
+    const float bodyEnv = (float) std::exp (-t * (10.0 / (0.18 + punch * 0.45)));
+    const float pitchEnv = (float) std::exp (-t * (24.0 / (0.035 + punch * 0.055)));
+    const double baseHz = pitch * std::pow (2.0, (currentNote - 36.0) / 24.0);
+    const double hz = juce::jlimit (24.0, 700.0, baseHz * std::pow (2.0, (drop * pitchEnv) / 12.0));
+
+    phase += twoPi * hz / sr;
+    if (phase >= twoPi) phase -= twoPi;
+    const float body = (float) std::sin (phase) * bodyEnv;
+
+    // Inharmonic, phase-modulated saw stack creates the characteristic tearing Zaag tail.
+    const double tailHz = juce::jlimit (28.0, 260.0, baseHz * 0.72);
+    lfoPhase += twoPi * (3.0 + grit * 17.0) / sr;
+    if (lfoPhase >= twoPi) lfoPhase -= twoPi;
+    const double pm = std::sin (lfoPhase) * (0.15 + grit * 2.8);
+    tailPhase += twoPi * tailHz / sr;
+    if (tailPhase >= twoPi) tailPhase -= twoPi * std::floor (tailPhase / twoPi);
+    const double modPhase = tailPhase + pm;
+    const float saw = (float) (2.0 * (std::fmod (modPhase, twoPi) / twoPi) - 1.0);
+    const float squareEdge = (float) std::sin (modPhase + std::sin (lfoPhase * 0.5) * (0.2 + grit));
+    float tailWave = (saw * 0.58f + squareEdge * 0.42f) * env * tail;
+
+    const double subHz = juce::jlimit (28.0, 90.0, baseHz * 0.5);
+    subPhase += twoPi * subHz / sr;
+    if (subPhase >= twoPi) subPhase -= twoPi;
+    const float subWave = (float) std::sin (subPhase) * env * sub;
+
+    float x = body * (0.35f + punch * 1.6f) + tailWave + subWave;
+    const float drive = 1.0f + grit * 17.0f;
+    x = softClip (x * drive);
+    const float folded = std::sin (x * (1.0f + fold * 11.0f));
+    x = x * (1.0f - fold * 0.62f) + folded * (fold * 0.62f);
+
+    // One-pole tone control; cutoff is smoothed by the audio-rate coefficient.
+    const float a = 1.0f - std::exp ((float) (-twoPi * tone / sr));
+    lastOut += a * (x - lastOut);
+    const float gain = juce::Decibels::decibelsToGain (outDb);
+    age += 1.0 / sr;
+    return lastOut * gain * velocity * (float) std::exp (-t * 0.15);
+}
+
+void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();
+    juce::MidiBuffer::Iterator iterator (midi);
+    juce::MidiMessage message;
+    int eventSample = -1;
+    bool hasEvent = iterator.getNextEvent (message, eventSample);
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        while (hasEvent && eventSample <= i)
+        {
+            if (message.isNoteOn())
+                trigger (message.getNoteNumber(), message.getFloatVelocity());
+            hasEvent = iterator.getNextEvent (message, eventSample);
+        }
+        const float sample = renderSample();
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            buffer.setSample (ch, i, sample);
+    }
+}
+
+juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor() { return new ZaagForgeAudioProcessorEditor (*this); }
+void ZaagForgeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    auto state = parameters.copyState();
+    std::unique_ptr<juce::XmlElement> xml (state.createXml());
+    copyXmlToBinary (*xml, dest);
+}
+void ZaagForgeAudioProcessor::setStateInformation (const void* data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, size));
+    if (xml != nullptr && xml->hasTagName (parameters.state.getType()))
+        parameters.replaceState (juce::ValueTree::fromXml (*xml));
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ZaagForgeAudioProcessor(); }

@@ -1,0 +1,23 @@
+#pragma once
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+
+class ZaagForgeAudioProcessorEditor final : public juce::AudioProcessorEditor
+{
+public:
+    explicit ZaagForgeAudioProcessorEditor (ZaagForgeAudioProcessor&);
+    ~ZaagForgeAudioProcessorEditor() override = default;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+private:
+    ZaagForgeAudioProcessor& processor;
+    struct Control
+    {
+        juce::Slider slider;
+        juce::Label label;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+    };
+    std::array<std::unique_ptr<Control>, 10> controls;
+    juce::Label title, subtitle, footer;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessorEditor)
+};

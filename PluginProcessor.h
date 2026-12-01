@@ -1,0 +1,47 @@
+#pragma once
+#include <JuceHeader.h>
+
+class ZaagForgeAudioProcessor final : public juce::AudioProcessor
+{
+public:
+    ZaagForgeAudioProcessor();
+    ~ZaagForgeAudioProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "ZAAG FORGE"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 3.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    using APVTS = juce::AudioProcessorValueTreeState;
+    APVTS parameters;
+    static APVTS::ParameterLayout createParameterLayout();
+
+private:
+    double sr = 44100.0;
+    double age = 99.0;
+    double phase = 0.0, tailPhase = 0.0, subPhase = 0.0, lfoPhase = 0.0;
+    float velocity = 1.0f;
+    float currentNote = 36.0f;
+    float lastOut = 0.0f;
+    juce::Random random;
+
+    float value (const char* id) const { return parameters.getRawParameterValue(id)->load(); }
+    float renderSample();
+    void trigger (int note, float vel);
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessor)
+};
