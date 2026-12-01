@@ -19,9 +19,6 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     : AudioProcessorEditor (&p), processor (p)
 {
     writeEditorDiagnostic ("Editor constructor: entered");
-    setSize (720, 430);
-    writeEditorDiagnostic ("Editor constructor: setSize complete");
-
     title.setText ("ZAAG FORGE", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (31.0f, juce::Font::bold)));
     title.setColour (juce::Label::textColourId, juce::Colour (0xffff4b32));
@@ -68,6 +65,9 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         c.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, ids[i], c.slider);
         writeEditorDiagnostic ("Control " + juce::String ((int) i) + ": attachment complete");
     }
+    writeEditorDiagnostic ("Editor constructor: controls complete");
+    setSize (720, 430);
+    writeEditorDiagnostic ("Editor constructor: setSize complete");
     writeEditorDiagnostic ("Editor constructor: finished");
 }
 
