@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: windows-2022
     env:
-      ZAAG_DIAG_PATH: ${{ github.workspace }}\zaag_forge_editor_diag.txt
+      ZAAG_DIAG_PATH: \${{ github.workspace }}\zaag_forge_editor_diag.txt
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,15 +36,23 @@ jobs:
           if (-not $pluginval) { throw "pluginval.exe not found" }
           $plugin = Get-ChildItem -Path build -Directory -Filter "ZAAG FORGE.vst3" -Recurse | Select-Object -First 1
           if (-not $plugin) { throw "VST3 bundle not found for validation" }
-          & $pluginval.FullName --strictness-level 5 $plugin.FullName
-          if ($LASTEXITCODE -ne 0) { throw "pluginval validation failed with exit code $LASTEXITCODE" }
+
+          $stdout = Join-Path $env:RUNNER_TEMP "pluginval-stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "pluginval-stderr.txt"
+          $arguments = '--strictness-level 5 "' + $plugin.FullName + '"'
+          $process = Start-Process -FilePath $pluginval.FullName -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          Write-Host "pluginval process exit code: $($process.ExitCode)"
+          if ($process.ExitCode -ne 0) { throw "pluginval validation failed with exit code $($process.ExitCode)" }
 
       - name: Upload editor diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ZAAG-FORGE-editor-diagnostics
-          path: ${{ github.workspace }}\zaag_forge_editor_diag.txt
+          path: \${{ github.workspace }}\zaag_forge_editor_diag.txt
           if-no-files-found: warn
           retention-days: 7
 
