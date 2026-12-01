@@ -34,13 +34,13 @@ public:
 private:
     double sr = 44100.0;
     double age = 99.0;
-    double phase = 0.0, tailPhase = 0.0, subPhase = 0.0, lfoPhase = 0.0;
+    double phase = 0.0, osc2Phase = 0.0, tailPhase = 0.0, subPhase = 0.0, lfoPhase = 0.0;
     float velocity = 1.0f;
     float currentNote = 36.0f;
     float lastOut = 0.0f;
     juce::Random random;
 
-    float value (const char* id) const { return parameters.getRawParameterValue(id)->load(); }
+    float value (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
     float renderSample();
     void trigger (int note, float vel);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessor)
