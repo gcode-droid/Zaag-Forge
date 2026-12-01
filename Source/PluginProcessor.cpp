@@ -1,9 +1,25 @@
 #include "PluginProcessor.h"
 #include <fstream>
 #include <cstdlib>
+#include <cmath>
 
 namespace
 {
+constexpr double twoPi = juce::MathConstants<double>::twoPi;
+static float softClip (float x) { return std::tanh (x); }
+
+float oscillatorWave (double phase, int shape)
+{
+    const double p = phase / twoPi;
+    switch (shape)
+    {
+        case 1: return (float) (2.0 * p - 1.0); // saw
+        case 2: return p < 0.5 ? 1.0f : -1.0f; // square
+        case 3: return (float) (1.0 - 4.0 * std::abs (p - 0.5)); // triangle
+        default: return (float) std::sin (phase); // sine
+    }
+}
+
 void writeProcessorDiagnostic (const char* message)
 {
     if (const auto* path = std::getenv ("ZAAG_DIAG_PATH"))
@@ -14,14 +30,8 @@ void writeProcessorDiagnostic (const char* message)
     }
 }
 }
-#include "PluginEditor.h"
-#include <cmath>
 
-namespace
-{
-constexpr double twoPi = juce::MathConstants<double>::twoPi;
-static float softClip (float x) { return std::tanh (x); }
-}
+#include "PluginEditor.h"
 
 ZaagForgeAudioProcessor::ZaagForgeAudioProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -36,6 +46,12 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
         p.push_back (std::make_unique<juce::AudioParameterFloat> (id, name,
             juce::NormalisableRange<float> (lo, hi, step), def));
     };
+    auto addWave = [&p] (const char* id, const char* name)
+    {
+        juce::StringArray choices { "Sine", "Saw", "Square", "Triangle" };
+        p.push_back (std::make_unique<juce::AudioParameterChoice> (id, name, choices, 0));
+    };
+
     add ("pitch", "PITCH", 30.0f, 100.0f, 48.0f, 0.1f);
     add ("drop", "PITCH DROP", 0.0f, 48.0f, 30.0f, 0.1f);
     add ("punch", "PUNCH", 0.0f, 1.0f, 0.72f, 0.001f);
@@ -46,6 +62,12 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
     add ("sub", "SUB", 0.0f, 1.0f, 0.55f, 0.001f);
     add ("tone", "TONE", 500.0f, 14000.0f, 8500.0f, 1.0f);
     add ("output", "OUTPUT", -18.0f, 6.0f, -3.0f, 0.01f);
+
+    addWave ("osc1_wave", "OSC 1 WAVE");
+    addWave ("osc2_wave", "OSC 2 WAVE");
+    add ("osc2_tune", "OSC 2 TUNE", 0.25f, 8.0f, 2.0f, 0.01f);
+    add ("osc2_level", "OSC 2 LEVEL", 0.0f, 1.0f, 0.0f, 0.001f);
+    add ("fm_amount", "FM AMOUNT", 0.0f, 8.0f, 0.0f, 0.001f);
     return { p.begin(), p.end() };
 }
 
@@ -53,7 +75,7 @@ void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate;
     age = 99.0;
-    phase = tailPhase = subPhase = lfoPhase = 0.0;
+    phase = osc2Phase = tailPhase = subPhase = lfoPhase = 0.0;
     lastOut = 0.0f;
 }
 
@@ -68,7 +90,7 @@ void ZaagForgeAudioProcessor::trigger (int note, float vel)
     currentNote = (float) note;
     velocity = juce::jlimit (0.0f, 1.0f, vel);
     age = 0.0;
-    phase = tailPhase = subPhase = lfoPhase = 0.0;
+    phase = osc2Phase = tailPhase = subPhase = lfoPhase = 0.0;
 }
 
 float ZaagForgeAudioProcessor::renderSample()
@@ -83,6 +105,11 @@ float ZaagForgeAudioProcessor::renderSample()
     const float sub = value ("sub");
     const float tone = value ("tone");
     const float outDb = value ("output");
+    const int osc1Wave = juce::roundToInt (value ("osc1_wave"));
+    const int osc2Wave = juce::roundToInt (value ("osc2_wave"));
+    const float osc2Tune = value ("osc2_tune");
+    const float osc2Level = value ("osc2_level");
+    const float fmAmount = value ("fm_amount");
 
     const double t = age;
     const float env = (float) std::exp (-t * (4.8 / decay));
@@ -91,9 +118,21 @@ float ZaagForgeAudioProcessor::renderSample()
     const double baseHz = pitch * std::pow (2.0, (currentNote - 36.0) / 24.0);
     const double hz = juce::jlimit (24.0, 700.0, baseHz * std::pow (2.0, (drop * pitchEnv) / 12.0));
 
-    phase += twoPi * hz / sr;
-    if (phase >= twoPi) phase -= twoPi;
-    const float body = (float) std::sin (phase) * bodyEnv;
+    // OSC 2 is the FM modulator; its output can also be mixed into the audible signal.
+    const double osc2Hz = juce::jlimit (5.0, sr * 0.45, hz * (double) osc2Tune);
+    osc2Phase += twoPi * osc2Hz / sr;
+    if (osc2Phase >= twoPi) osc2Phase -= twoPi * std::floor (osc2Phase / twoPi);
+    const float osc2 = oscillatorWave (osc2Phase, osc2Wave);
+
+    // True frequency modulation: OSC 2 changes OSC 1's instantaneous frequency.
+    const double fmHz = juce::jlimit (-sr * 0.45, sr * 0.45,
+                                      hz * (1.0 + (double) fmAmount * osc2));
+    phase += twoPi * fmHz / sr;
+    phase = std::fmod (phase, twoPi);
+    if (phase < 0.0) phase += twoPi;
+
+    const float osc1 = oscillatorWave (phase, osc1Wave);
+    const float body = (osc1 * (1.0f - osc2Level * 0.5f) + osc2 * osc2Level) * bodyEnv;
 
     // Inharmonic, phase-modulated saw stack creates the characteristic tearing Zaag tail.
     const double tailHz = juce::jlimit (28.0, 260.0, baseHz * 0.72);
@@ -118,7 +157,6 @@ float ZaagForgeAudioProcessor::renderSample()
     const float folded = std::sin (x * (1.0f + fold * 11.0f));
     x = x * (1.0f - fold * 0.62f) + folded * (fold * 0.62f);
 
-    // One-pole tone control; cutoff is smoothed by the audio-rate coefficient.
     const float a = 1.0f - std::exp ((float) (-twoPi * tone / sr));
     lastOut += a * (x - lastOut);
     const float gain = juce::Decibels::decibelsToGain (outDb);
@@ -155,6 +193,7 @@ juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor()
     writeProcessorDiagnostic ("createEditor: editor constructed");
     return editor;
 }
+
 void ZaagForgeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const auto state = parameters.copyState();
@@ -166,8 +205,6 @@ void ZaagForgeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 
 void ZaagForgeAudioProcessor::setStateInformation (const void* data, int size)
 {
-    // Hosts may call this during instance creation with an empty or invalid state.
-    // Never pass an invalid buffer to JUCE's binary-XML decoder.
     if (data == nullptr || size <= 0)
         return;
 
