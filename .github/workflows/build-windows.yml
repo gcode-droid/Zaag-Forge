@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: windows-2022
     env:
-      ZAAG_DIAG_PATH: ${{ runner.temp }}\\zaag_forge_editor_diag.txt
+      ZAAG_DIAG_PATH: ${{ github.workspace }}\zaag_forge_editor_diag.txt
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZAAG-FORGE-editor-diagnostics
-          path: ${{ runner.temp }}\\zaag_forge_editor_diag.txt
+          path: ${{ github.workspace }}\zaag_forge_editor_diag.txt
           if-no-files-found: warn
           retention-days: 7
 
