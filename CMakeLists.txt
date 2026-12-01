@@ -23,6 +23,7 @@ juce_add_plugin(ZAAG_FORGE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
+juce_generate_juce_header(ZAAG_FORGE)
 
 target_sources(ZAAG_FORGE PRIVATE
     Source/PluginProcessor.cpp
