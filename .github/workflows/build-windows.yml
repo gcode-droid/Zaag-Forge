@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: windows-2022
+    env:
+      ZAAG_DIAG_PATH: ${{ runner.temp }}\\zaag_forge_editor_diag.txt
     steps:
       - name: Checkout
         uses: actions/checkout@v4
