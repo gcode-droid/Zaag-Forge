@@ -6,11 +6,12 @@ class ZaagForgeAudioProcessorEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit ZaagForgeAudioProcessorEditor (ZaagForgeAudioProcessor&);
-    ~ZaagForgeAudioProcessorEditor() override = default;
+    ~ZaagForgeAudioProcessorEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
 private:
     ZaagForgeAudioProcessor& processor;
+    std::unique_ptr<juce::LookAndFeel> lookAndFeel;
     struct Control
     {
         juce::Slider slider;
