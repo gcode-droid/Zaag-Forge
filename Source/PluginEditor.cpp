@@ -6,10 +6,9 @@ namespace
 {
 void writeEditorDiagnostic (const juce::String& message)
 {
-    if (const auto* temp = std::getenv ("TEMP"))
+    if (const auto* path = std::getenv ("ZAAG_DIAG_PATH"))
     {
-        std::ofstream log (juce::String (temp).toStdString() + "\\zaag_forge_editor_diag.txt",
-                           std::ios::out | std::ios::app);
+        std::ofstream log (path, std::ios::out | std::ios::app);
         if (log.is_open())
             log << message.toStdString() << std::endl;
     }
