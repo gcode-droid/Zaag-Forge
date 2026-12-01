@@ -14,10 +14,13 @@ private:
     struct Control
     {
         juce::Slider slider;
+        juce::ComboBox choice;
         juce::Label label;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttachment;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> choiceAttachment;
+        bool isChoice = false;
     };
-    std::array<std::unique_ptr<Control>, 10> controls;
+    std::array<std::unique_ptr<Control>, 15> controls;
     juce::Label title, subtitle, footer;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessorEditor)
 };
