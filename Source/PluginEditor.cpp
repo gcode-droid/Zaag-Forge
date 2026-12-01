@@ -102,7 +102,8 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     : AudioProcessorEditor (&p), processor (p)
 {
     writeEditorDiagnostic ("Editor constructor: entered");
-    setLookAndFeel (&graveyardLookAndFeel);
+    lookAndFeel = std::make_unique<GraveyardLookAndFeel>();
+    setLookAndFeel (lookAndFeel.get());
 
     title.setText ("ZAAG FORGE", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions ("Old English Text MT", 34.0f,
