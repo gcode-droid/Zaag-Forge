@@ -136,15 +136,29 @@ void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor() { return new ZaagForgeAudioProcessorEditor (*this); }
 void ZaagForgeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
-    auto state = parameters.copyState();
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, dest);
+    const auto state = parameters.copyState();
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, dest);
+    else
+        dest.reset();
 }
+
 void ZaagForgeAudioProcessor::setStateInformation (const void* data, int size)
 {
+    // Hosts may call this during instance creation with an empty or invalid state.
+    // Never pass an invalid buffer to JUCE's binary-XML decoder.
+    if (data == nullptr || size <= 0)
+        return;
+
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, size));
-    if (xml != nullptr && xml->hasTagName (parameters.state.getType()))
-        parameters.replaceState (juce::ValueTree::fromXml (*xml));
+    if (xml == nullptr || !xml->hasTagName (parameters.state.getType()))
+        return;
+
+    auto newState = juce::ValueTree::fromXml (*xml);
+    if (!newState.isValid() || newState.getType() != parameters.state.getType())
+        return;
+
+    parameters.replaceState (newState);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ZaagForgeAudioProcessor(); }
