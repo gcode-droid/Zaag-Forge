@@ -1,4 +1,19 @@
 #include "PluginProcessor.h"
+#include <fstream>
+#include <cstdlib>
+
+namespace
+{
+void writeProcessorDiagnostic (const char* message)
+{
+    if (const auto* path = std::getenv ("ZAAG_DIAG_PATH"))
+    {
+        std::ofstream log (path, std::ios::out | std::ios::app);
+        if (log.is_open())
+            log << message << std::endl;
+    }
+}
+}
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -133,7 +148,13 @@ void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     }
 }
 
-juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor() { return new ZaagForgeAudioProcessorEditor (*this); }
+juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor()
+{
+    writeProcessorDiagnostic ("createEditor: entered");
+    auto* editor = new ZaagForgeAudioProcessorEditor (*this);
+    writeProcessorDiagnostic ("createEditor: editor constructed");
+    return editor;
+}
 void ZaagForgeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const auto state = parameters.copyState();
