@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "TextureAssets.h"
+#include "BinaryData.h"
 #include <cmath>
 
 namespace
@@ -7,6 +8,13 @@ namespace
 const juce::Colour voidBlack (0xff070704), coal (0xff111109), stone (0xff211e12);
 const juce::Colour stoneHi (0xff38301a), yellow (0xffffd21a), yellowHot (0xffffed62);
 const juce::Colour yellowDim (0xff8c6c08), parchment (0xffe9d99a), rust (0xff49300b);
+
+juce::Typeface::Ptr getZaagDisplayTypeface()
+{
+    static auto typeface = juce::Typeface::createSystemTypefaceFor
+        (BinaryData::PirataOneRegular_ttf, (size_t) BinaryData::PirataOneRegular_ttfSize);
+    return typeface;
+}
 const std::array<const char*, 9> moduleNames {
     "KICK GENERATOR", "PITCH ENVELOPE", "DISTORTION", "ZAAG ENGINE",
     "FORMANT", "NOISE GENERATOR", "TRANSIENT DESIGNER", "EQ", "COMPRESSOR"
@@ -922,7 +930,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     setLookAndFeel (lookAndFeel.get());
 
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
-    title.setFont (juce::Font (juce::FontOptions (66.0f, juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
+    title.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (72.0f));
     title.setColour (juce::Label::textColourId, yellow);
     addAndMakeVisible (title);
     title.setVisible (false);
@@ -1079,9 +1087,9 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     resetButton.onClick = [this] { resetParameters(); };
     addAndMakeVisible (easyButton); addAndMakeVisible (proButton);
     addAndMakeVisible (randomButton); addAndMakeVisible (resetButton);
-    setSize (1648, 928);
+    setSize (1800, 1020);
     setResizable (true, true);
-    setResizeLimits (1200, 760, 2200, 1400);
+    setResizeLimits (1400, 820, 2400, 1500);
     setEasyMode (true);
     startTimerHz (30);
 }
@@ -1547,7 +1555,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Header typography and top-right mode/action buttons.
     g.setColour (yellow);
-    g.setFont (juce::Font (juce::FontOptions (54.0f, juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
+    g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (74.0f));
     g.drawFittedText ("ZAAG LOOPA", 28, 22, (int)(W*.46f), 83, juce::Justification::left, 1);
     g.setColour (parchment);
     g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
@@ -1562,7 +1570,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Two central oscilloscope windows, recessed into the metal console.
     const float displayY = H*.385f;
-    const float displayH = H*.125f;
+    const float displayH = H*.155f;
     const float leftX = W*.045f, leftW = W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
     const bool satActive = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
@@ -1573,6 +1581,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                                     juce::Colour (0xff080906), r.getRight(), r.getBottom(), false);
         g.setGradientFill (bezel); g.drawRoundedRectangle (r.expanded (3), 7, 5);
         g.setColour (yellowDim.withAlpha (.5f)); g.drawRoundedRectangle (r, 5, 1.2f);
+        g.setColour (juce::Colour (0xffffd45a).withAlpha (.18f));
+        g.drawRoundedRectangle (r.reduced (2.0f), 4, .65f);
         g.setColour (yellow.withAlpha (.12f));
         for (int i=1; i<12; ++i) g.drawVerticalLine ((int)(r.getX()+r.getWidth()*i/12), r.getY(), r.getBottom());
         for (int i=1; i<6; ++i) g.drawHorizontalLine ((int)(r.getY()+r.getHeight()*i/6), r.getX(), r.getRight());
@@ -1633,15 +1643,80 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                 }
             }
 
-            for (int i=0; i<(int) spectrumData.size(); ++i)
+            // Fluid spectrum: a luminous filled contour, soft halo and slowly falling peak caps.
+            const float baseline = plotBottom - 6.0f;
+            juce::Path contour, filled;
+            std::array<juce::Point<float>, 64> points {};
+            for (int i = 0; i < (int) spectrumData.size(); ++i)
             {
-                const float level = spectrumData[(size_t) i];
-                const float bh = level * plotH * .88f;
-                const float bx = r.getX() + i * barWidth;
-                g.setColour (yellow.withAlpha (satActive ? .19f : .12f));
-                g.fillRect (bx, plotBottom-bh, juce::jmax (1.0f, barWidth-1.0f), bh);
-                g.setColour (yellowHot.withAlpha (.45f + .55f * level));
-                g.fillRect (bx, plotBottom-bh, juce::jmax (1.0f, barWidth-1.0f), 2.0f);
+                const float level = std::pow (juce::jlimit (0.0f, 1.0f, spectrumData[(size_t) i]), .82f);
+                const float x = r.getX() + (i + .5f) * barWidth;
+                const float y = baseline - level * plotH * .84f;
+                points[(size_t) i] = { x, y };
+                if (i == 0) contour.startNewSubPath (x, y);
+                else contour.lineTo (x, y);
+                auto& held = spectrumPeakHold[(size_t) i];
+                held = juce::jmax (level, held - .0065f);
+            }
+
+            filled.startNewSubPath (points[0].x, baseline);
+            filled.lineTo (points[0].x, points[0].y);
+            for (int i = 1; i < (int) points.size(); ++i)
+            {
+                const auto mid = (points[(size_t) i-1] + points[(size_t) i]) * .5f;
+                filled.quadraticTo (points[(size_t) i-1].x, points[(size_t) i-1].y, mid.x, mid.y);
+            }
+            filled.lineTo (points.back().x, points.back().y);
+            filled.lineTo (points.back().x, baseline);
+            filled.closeSubPath();
+
+            juce::ColourGradient spectrumFill (juce::Colour (0xffffd34a).withAlpha (.36f),
+                                                r.getX(), plotTop,
+                                                juce::Colour (0xffb56b12).withAlpha (.015f),
+                                                r.getX(), baseline, false);
+            g.setGradientFill (spectrumFill);
+            g.fillPath (filled);
+            g.setColour (juce::Colour (0xffffcf3f).withAlpha (.18f));
+            g.strokePath (contour, juce::PathStrokeType (10.0f,
+                juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (juce::Colour (0xffffe477).withAlpha (.96f));
+            g.strokePath (contour, juce::PathStrokeType (2.1f,
+                juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            // Peak-hold sparks make transients readable between FFT refreshes.
+            for (int i = 0; i < (int) points.size(); i += 2)
+            {
+                const float capY = baseline - spectrumPeakHold[(size_t) i] * plotH * .84f;
+                const float capX = points[(size_t) i].x;
+                g.setColour (yellowHot.withAlpha (.68f));
+                g.fillRoundedRectangle (capX - 1.0f, capY - 1.0f, 2.0f, 3.0f, 1.0f);
+            }
+
+            // A narrow moving sweep line and its fading tail add motion without obscuring the trace.
+            const float sweepX = r.getX() + std::fmod (animationFrame * 2.35f,
+                                                        juce::jmax (1.0f, r.getWidth()));
+            juce::ColourGradient sweep (juce::Colour (0xffffe9a0).withAlpha (.0f),
+                                        sweepX - 28.0f, plotTop,
+                                        juce::Colour (0xffffe9a0).withAlpha (.22f),
+                                        sweepX, plotTop, false);
+            g.setGradientFill (sweep);
+            g.fillRect (sweepX - 28.0f, plotTop, 28.0f, plotH);
+            g.setColour (yellowHot.withAlpha (.38f));
+            g.drawVerticalLine ((int) sweepX, plotTop, baseline);
+
+            // Frequency ticks are etched into the lower glass edge.
+            const std::array<const char*, 5> freqLabels { "20", "120", "650", "3.2K", "20K" };
+            const std::array<float, 5> freqHz { 20.0f, 120.0f, 650.0f, 3200.0f, 20000.0f };
+            g.setFont (juce::Font (juce::FontOptions (7.0f).withName ("Arial")));
+            for (int tick = 0; tick < 5; ++tick)
+            {
+                const float tx = tick == 0 ? r.getX() : (tick == 4 ? r.getRight() :
+                    r.getX() + r.getWidth() * (float) std::log (freqHz[(size_t) tick] / 20.0f)
+                    / (float) std::log (20000.0f / 20.0f));
+                g.setColour (parchment.withAlpha (.52f));
+                g.drawVerticalLine ((int) tx, baseline + 1.0f, r.getBottom() - 2.0f);
+                g.drawText (freqLabels[(size_t) tick], (int) tx - 14, (int) baseline + 1,
+                            28, 9, juce::Justification::centred);
             }
         }
         else if (visualiserPeak > .0005f)
@@ -1792,7 +1867,7 @@ void ZaagForgeAudioProcessorEditor::resized()
     randomButton.setBounds((int)W-170,22,78,30);
     resetButton.setBounds((int)W-84,22,62,30);
     const float displayY = H*.385f, rightX = W*.475f, rightW = W*.405f;
-    const float displayH = H*.125f;
+    const float displayH = H*.155f;
     multibandToggle.setBounds ((int)(rightX+rightW-92.0f), (int)(displayY-23.0f), 90, 20);
     const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
     const std::array<float, 5> edges { 20.0f, 120.0f, 650.0f, 3200.0f,

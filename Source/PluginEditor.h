@@ -51,6 +51,7 @@ private:
     std::array<float, visualiserSize> waveformData {};
     std::array<float, visualiserSize * 2> fftData {};
     std::array<float, 64> spectrumData {};
+    std::array<float, 64> spectrumPeakHold {};
     juce::dsp::FFT visualiserFFT { 10 };
     juce::dsp::WindowingFunction<float> visualiserWindow
         { visualiserSize, juce::dsp::WindowingFunction<float>::hann, false };

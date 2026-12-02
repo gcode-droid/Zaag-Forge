@@ -23,6 +23,11 @@ juce_add_plugin(ZAAG_LOOPA
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
+juce_add_binary_data(ZAAG_LOOPAAssets
+    SOURCES
+        Source/Fonts/PirataOne-Regular.ttf
+)
+
 juce_generate_juce_header(ZAAG_LOOPA)
 
 target_sources(ZAAG_LOOPA PRIVATE
@@ -38,6 +43,7 @@ target_compile_definitions(ZAAG_LOOPA PUBLIC
 target_link_libraries(ZAAG_LOOPA PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
+    ZAAG_LOOPAAssets
     PUBLIC juce::juce_recommended_config_flags
            juce::juce_recommended_lto_flags
            juce::juce_recommended_warning_flags)
