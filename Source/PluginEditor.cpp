@@ -302,6 +302,32 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
     ++animationFrame;
     const float target = processor.parameters.getRawParameterValue ("output")->load();
     smoothedOutput += (target - smoothedOutput) * .12f;
+
+    // Read the actual post-DSP mono signal without locking the audio thread.
+    processor.copyVisualiserData (waveformData.data(), visualiserSize);
+    float peak = 0.0f;
+    fftData.fill (0.0f);
+    for (int i = 0; i < visualiserSize; ++i)
+    {
+        peak = juce::jmax (peak, std::abs (waveformData[(size_t) i]));
+        fftData[(size_t) i] = waveformData[(size_t) i];
+    }
+    visualiserPeak += (peak - visualiserPeak) * (peak > visualiserPeak ? .65f : .14f);
+
+    visualiserWindow.multiplyWithWindowingTable (fftData.data(), visualiserSize);
+    visualiserFFT.performFrequencyOnlyForwardTransform (fftData.data());
+
+    // Log-spaced peak buckets make the spectrum readable across the kick's range.
+    for (int bar = 0; bar < (int) spectrumData.size(); ++bar)
+    {
+        const int low = 1 + (int) std::pow (511.0, (double) bar / spectrumData.size());
+        const int high = juce::jmax (low + 1,
+            1 + (int) std::pow (511.0, (double) (bar + 1) / spectrumData.size()));
+        float magnitude = 0.0f;
+        for (int bin = low; bin < juce::jmin (high, 512); ++bin)
+            magnitude = juce::jmax (magnitude, fftData[(size_t) bin]);
+        spectrumData[(size_t) bar] = juce::jlimit (0.0f, 1.0f, std::sqrt (magnitude / 220.0f));
+    }
     repaint();
 }
 
@@ -406,7 +432,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     const float displayH = H*.155f;
     const float leftX = W*.045f, leftW = W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
-    auto drawDisplay = [&g] (juce::Rectangle<float> r, bool spectrum, int frame)
+    auto drawDisplay = [&g, this] (juce::Rectangle<float> r, bool spectrum)
     {
         g.setColour (juce::Colour (0xff020402)); g.fillRoundedRectangle (r, 5);
         juce::ColourGradient bezel (juce::Colour (0xff4a3b19), r.getX(), r.getY(),
@@ -416,36 +442,41 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (yellow.withAlpha (.12f));
         for (int i=1; i<12; ++i) g.drawVerticalLine ((int)(r.getX()+r.getWidth()*i/12), r.getY(), r.getBottom());
         for (int i=1; i<6; ++i) g.drawHorizontalLine ((int)(r.getY()+r.getHeight()*i/6), r.getX(), r.getRight());
-        const float scan = r.getX() + std::fmod ((float)frame*1.3f, r.getWidth());
-        g.setColour (yellow.withAlpha (.09f)); g.fillRect (scan, r.getY(), 11.0f, r.getHeight());
+
         if (spectrum)
         {
-            for (int i=0; i<96; ++i)
+            const float barWidth = r.getWidth() / (float) spectrumData.size();
+            for (int i=0; i<(int) spectrumData.size(); ++i)
             {
-                const float env = .12f + .82f*std::exp (-i/25.0f);
-                const float wobble = .28f + .72f*std::abs (std::sin (i*1.17f+frame*.047f));
-                const float bh = env*wobble*r.getHeight()*.78f;
-                g.setColour (yellow.withAlpha (.72f + .25f*wobble));
-                g.fillRect (r.getX()+i*r.getWidth()/96.0f, r.getBottom()-bh,
-                            r.getWidth()/160.0f, bh);
+                const float level = spectrumData[(size_t) i];
+                const float bh = level * r.getHeight() * .88f;
+                const float bx = r.getX() + i * barWidth;
+                g.setColour (yellow.withAlpha (.12f)); 
+                g.fillRect (bx, r.getBottom()-bh, juce::jmax (1.0f, barWidth-1.0f), bh);
+                g.setColour (yellowHot.withAlpha (.45f + .55f * level));
+                g.fillRect (bx, r.getBottom()-bh, juce::jmax (1.0f, barWidth-1.0f), 2.0f);
             }
+        }
+        else if (visualiserPeak > .0005f)
+        {
+            juce::Path wave;
+            for (int i=0; i<visualiserSize; ++i)
+            {
+                const float x = r.getX() + (float) i / (visualiserSize-1) * r.getWidth();
+                const float y = r.getCentreY() - waveformData[(size_t) i] * r.getHeight() * .43f;
+                if (i == 0) wave.startNewSubPath (x, y); else wave.lineTo (x, y);
+            }
+            g.setColour (yellow.withAlpha (.20f)); g.strokePath (wave, juce::PathStrokeType (7));
+            g.setColour (yellowHot); g.strokePath (wave, juce::PathStrokeType (1.8f));
         }
         else
         {
-            juce::Path wave;
-            for (int i=0; i<=520; ++i)
-            {
-                const float t=i/520.0f, x=r.getX()+t*r.getWidth();
-                const float env=std::exp (-t*4.2f);
-                const float y=r.getCentreY()-std::sin (t*105.0f+frame*.021f)*env*r.getHeight()*.43f;
-                if (i==0) wave.startNewSubPath (x,y); else wave.lineTo (x,y);
-            }
-            g.setColour (yellow.withAlpha (.18f)); g.strokePath (wave, juce::PathStrokeType (7));
-            g.setColour (yellowHot); g.strokePath (wave, juce::PathStrokeType (2));
+            g.setColour (yellowDim.withAlpha (.45f));
+            g.drawHorizontalLine ((int) r.getCentreY(), r.getX()+4, r.getRight()-4);
         }
     };
-    drawDisplay ({leftX, displayY, leftW, displayH}, false, animationFrame);
-    drawDisplay ({rightX, displayY, rightW, displayH}, true, animationFrame);
+    drawDisplay ({leftX, displayY, leftW, displayH}, false);
+    drawDisplay ({rightX, displayY, rightW, displayH}, true);
     g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
     g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
@@ -457,7 +488,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff020302)); g.fillRoundedRectangle (x, displayY-3, 13, displayH+7, 3);
         for (int i=0; i<22; ++i)
         {
-            const bool on = i < (side==0 ? 8+(animationFrame/4)%8 : 7+(animationFrame/5)%9);
+            const float threshold = (float) (i + 1) / 22.0f;
+            const bool on = visualiserPeak > threshold * .95f;
             g.setColour (on ? yellow.withAlpha (.92f) : yellowDim.withAlpha (.22f));
             g.fillRect (juce::Rectangle<float> (x+3.0f, displayY+displayH-5.0f-i*(displayH-8.0f)/22.0f, 7.0f, 3.0f));
         }
