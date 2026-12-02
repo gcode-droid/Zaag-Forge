@@ -1146,7 +1146,9 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff625b48).withAlpha (.10f + (crater%3)*.025f));
         g.fillEllipse (cx-cr,cy-cr*.72f,cr*2.0f,cr*1.44f);
         g.setColour (juce::Colour (0xfffff0cc).withAlpha (.12f));
-        g.drawArc (cx-cr,cy-cr*.72f,cr*2.0f,cr*1.44f,.15f,2.45f, .7f);
+        juce::Path craterRim;
+        craterRim.addArc (cx-cr,cy-cr*.72f,cr*2.0f,cr*1.44f,.15f,2.45f,true);
+        g.strokePath (craterRim,juce::PathStrokeType (.7f));
     }
 
     // Broad, broken cloud shelves drift across the moon; soft underlayers create depth.
