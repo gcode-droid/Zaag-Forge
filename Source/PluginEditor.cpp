@@ -269,7 +269,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Cemetery panorama behind the upper controls.
     const float headerBottom = H * .205f;
-    g.setColour (juce::Colour (0xff080a07)); g.fillRect (14, 14, W-28, headerBottom);
+    g.setColour (juce::Colour (0xff080a07)); g.fillRect (juce::Rectangle<float> (14.0f, 14.0f, W-28.0f, headerBottom));
     juce::ColourGradient moon (juce::Colour (0xffb18a32).withAlpha (.26f), W*.72f, 12,
                                juce::Colour (0xff17170e).withAlpha (0.0f), W*.72f+190, 190, true);
     g.setGradientFill (moon); g.fillEllipse (W*.64f, -48, 270, 270);
@@ -290,7 +290,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff020302).withAlpha (.92f)); g.fillPath (grave);
         g.setColour (yellowDim.withAlpha (.17f)); g.strokePath (grave, juce::PathStrokeType (1));
     }
-    g.setColour (juce::Colour (0xff080805)); g.fillRect (14, headerBottom-7, W-28, 12);
+    g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
     // Animated cemetery keeper, kept to the right so the logo stays readable.
     const float sway = std::sin (animationFrame*.022f) * 3.5f;
@@ -378,14 +378,14 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const bool on = i < (side==0 ? 8+(animationFrame/4)%8 : 7+(animationFrame/5)%9);
             g.setColour (on ? yellow.withAlpha (.92f) : yellowDim.withAlpha (.22f));
-            g.fillRect (x+3, displayY+displayH-5-i*(displayH-8)/22.0f, 7, 3);
+            g.fillRect (juce::Rectangle<float> (x+3.0f, displayY+displayH-5.0f-i*(displayH-8.0f)/22.0f, 7.0f, 3.0f));
         }
     }
 
     // Subtle central divider and lower graveyard floor.
     g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.565f, W*.96f, H*.565f, 1);
-    g.setColour (juce::Colour (0xff090905)); g.fillRect (14, H*.84f, W-28, H*.145f);
-    g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (14, H*.84f, W-28, H*.145f, 1);
+    g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f));
+    g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f), 1.0f);
 
     // Engraved labels under each actual interactive tombstone.
     g.setColour (yellow.withAlpha (.9f));
