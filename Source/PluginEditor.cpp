@@ -1173,6 +1173,13 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         auto& smoothed = satBandLevels[(size_t) band];
         smoothed += (level - smoothed) * (level > smoothed ? 0.34f : 0.12f);
     }
+    const bool showSatControls = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    for (int band = 0; band < 4; ++band)
+    {
+        satBandLabels[(size_t) band].setVisible (showSatControls);
+        satDriveSliders[(size_t) band].setVisible (showSatControls);
+        satTypeBoxes[(size_t) band].setVisible (showSatControls);
+    }
     repaint();
 }
 
@@ -1613,8 +1620,6 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                     g.fillRect (x0, plotBottom - 2.0f, activityW, 2.0f);
                     g.setColour (colour.withAlpha (.85f));
                     g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold).withName ("Arial")));
-                    g.drawText (names[(size_t) band], (int) x0 + 2, (int) r.getY() + 1,
-                                juce::jmax (12, (int) width - 4), 12, juce::Justification::centred);
                     if (band > 0)
                     {
                         const float cx = x0;
