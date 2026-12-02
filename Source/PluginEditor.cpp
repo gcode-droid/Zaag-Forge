@@ -1092,7 +1092,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     addAndMakeVisible (randomButton); addAndMakeVisible (resetButton);
 
     // The title is custom-painted; a mouse hit-test opens its About plaque.
-    aboutCloseButton.onClick = [this] { aboutOpen = false; aboutCloseButton.setVisible (false); repaint(); };
+    aboutCloseButton.onClick = [this] { aboutOpen = false; setEasyMode (easyMode); repaint(); };
     addAndMakeVisible (aboutCloseButton);
     setSize (1800, 1020);
     setResizable (true, true);
@@ -1111,24 +1111,25 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 {
     easyMode = easy;
     const bool showUi = startupComplete;
+    const bool showControls = showUi && !aboutOpen;
     easyButton.setToggleState (easy, juce::dontSendNotification);
     proButton.setToggleState (!easy, juce::dontSendNotification);
-    easyButton.setVisible (showUi);
-    proButton.setVisible (showUi);
-    randomButton.setVisible (showUi && !easy);
-    resetButton.setVisible (showUi && !easy);
+    easyButton.setVisible (showControls);
+    proButton.setVisible (showControls);
+    randomButton.setVisible (showControls && !easy);
+    resetButton.setVisible (showControls && !easy);
     aboutCloseButton.setVisible (showUi && aboutOpen);
-    footer.setVisible (showUi);
+    footer.setVisible (showControls);
     for (auto& c : controls)
     {
-        const bool visible = showUi && (!easy || !c->advanced);
+        const bool visible = showControls && (!easy || !c->advanced);
         c->label.setVisible (visible);
         c->slider.setVisible (visible && !c->isChoice);
         c->choice.setVisible (visible && c->isChoice);
     }
-    const bool satVisible = showUi && !easy
+    const bool satVisible = showControls && !easy
         && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
-    multibandToggle.setVisible (showUi && !easy);
+    multibandToggle.setVisible (showControls && !easy);
     for (int band = 0; band < 4; ++band)
     {
         satBandLabels[(size_t) band].setVisible (satVisible);
@@ -1230,7 +1231,7 @@ void ZaagForgeAudioProcessorEditor::mouseUp (const juce::MouseEvent& event)
     if (startupComplete && juce::Rectangle<int> (24, 20, (int)(getWidth()*.46f), 82).contains (event.getPosition()))
     {
         aboutOpen = !aboutOpen;
-        aboutCloseButton.setVisible (aboutOpen);
+        setEasyMode (easyMode);
         repaint();
     }
 }
@@ -2074,9 +2075,9 @@ void ZaagForgeAudioProcessorEditor::resized()
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
     multibandToggle.setVisible (startupComplete && !easyMode);
-    easyButton.setVisible (startupComplete);
-    proButton.setVisible (startupComplete);
-    randomButton.setVisible (startupComplete && !easyMode);
-    resetButton.setVisible (startupComplete && !easyMode);
+    easyButton.setVisible (startupComplete && !aboutOpen);
+    proButton.setVisible (startupComplete && !aboutOpen);
+    randomButton.setVisible (startupComplete && !aboutOpen && !easyMode);
+    resetButton.setVisible (startupComplete && !aboutOpen && !easyMode);
 }
 
