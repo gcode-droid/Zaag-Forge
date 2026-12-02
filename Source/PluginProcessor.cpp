@@ -64,6 +64,14 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
     add ("tone", "TONE", 500.0f, 14000.0f, 8500.0f, 1.0f);
     add ("output", "OUTPUT", -18.0f, 6.0f, -3.0f, 0.01f);
 
+    // Graveyard FX rack: zero is fully bypassed; all controls are continuous.
+    add ("reverb", "REVERB", 0.0f, 1.0f, 0.0f, 0.001f);
+    add ("delay", "DELAY", 0.0f, 1.0f, 0.0f, 0.001f);
+    add ("crush", "CRUSH", 0.0f, 1.0f, 0.0f, 0.001f);
+    add ("stutter", "STUTTER", 0.0f, 1.0f, 0.0f, 0.001f);
+    add ("lpf", "LPF", 200.0f, 18000.0f, 18000.0f, 1.0f);
+    add ("hpf", "HPF", 20.0f, 2000.0f, 20.0f, 1.0f);
+
     addWave ("osc1_wave", "OSC 1 WAVE");
     addWave ("osc2_wave", "OSC 2 WAVE");
     add ("osc2_tune", "OSC 2 TUNE", 0.25f, 8.0f, 2.0f, 0.01f);
@@ -109,6 +117,22 @@ void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
     visualiserWriteCount.store (0, std::memory_order_relaxed);
     for (auto& sample : visualiserRing)
         sample.store (0.0f, std::memory_order_relaxed);
+
+    delayBuffer.assign ((size_t) juce::jmax (1.0, sr * 1.25), 0.0f);
+    delayWrite = 0;
+    const std::array<double, 4> combTimes { 0.0297, 0.0371, 0.0411, 0.0437 };
+    for (size_t i = 0; i < reverbCombBuffers.size(); ++i)
+    {
+        const auto length = (size_t) juce::jmax (1.0, sr * combTimes[i]);
+        reverbCombBuffers[i].assign (length, 0.0f);
+        reverbCombPositions[i] = 0;
+    }
+    stutterLength = (size_t) juce::jmax (64.0, sr * 0.125);
+    stutterBuffer.assign (stutterLength, 0.0f);
+    stutterWrite = stutterRead = 0;
+    crushHeldSample = 0.0f;
+    crushCounter = 0;
+    hpfInputState = hpfOutputState = 0.0f;
 }
 
 void ZaagForgeAudioProcessor::copyVisualiserData (float* destination, int numSamples) const
@@ -282,6 +306,91 @@ float ZaagForgeAudioProcessor::renderSample()
         }
         saturated = recombined;
     }
+    // Dedicated high-pass and low-pass stages. Coefficients are smoothed
+    // implicitly by the one-pole state, avoiding allocations or locks in audio.
+    const float hpCut = juce::jlimit (20.0f, (float) (sr * 0.45), value ("hpf"));
+    const float hpA = std::exp ((float) (-twoPi * hpCut / sr));
+    hpfOutputState = hpA * (hpfOutputState + saturated - hpfInputState);
+    hpfInputState = saturated;
+    saturated = hpfOutputState;
+
+    const float lpCut = juce::jlimit (200.0f, (float) (sr * 0.49), value ("lpf"));
+    const float lpA = 1.0f - std::exp ((float) (-twoPi * lpCut / sr));
+    lastOut += lpA * (saturated - lastOut);
+    saturated = lastOut;
+
+    // Bit/sample-rate reduction: the amount moves from clean 16-bit audio
+    // toward a deliberately coarse 4-bit, heavily decimated signal.
+    const float crush = value ("crush");
+    if (crush > 0.0001f)
+    {
+        const int holdEvery = 1 + juce::roundToInt (crush * 15.0f);
+        if (crushCounter <= 0)
+        {
+            const int bits = juce::jlimit (4, 16, 16 - juce::roundToInt (crush * 12.0f));
+            const float levels = (float) ((1 << bits) - 1);
+            crushHeldSample = std::round (saturated * levels) / levels;
+            crushCounter = holdEvery;
+        }
+        --crushCounter;
+        saturated = saturated * (1.0f - crush) + crushHeldSample * crush;
+    }
+
+    // Short, tempo-independent loop repeater. At full depth the most recent
+    // 125 ms buffer is recirculated; lower settings blend it with live audio.
+    const float stutter = value ("stutter");
+    if (!stutterBuffer.empty())
+    {
+        stutterBuffer[stutterWrite] = saturated;
+        stutterWrite = (stutterWrite + 1) % stutterLength;
+        if (stutter > 0.0001f)
+        {
+            stutterRead = (stutterRead + 1) % stutterLength;
+            const float looped = stutterBuffer[stutterRead];
+            saturated += (looped - saturated) * stutter;
+        }
+        else
+            stutterRead = stutterWrite;
+    }
+
+    // Feedback delay with a fixed 375 ms tap. The wet return is bounded to
+    // prevent runaway feedback even at maximum control position.
+    const float delayMix = value ("delay");
+    if (delayMix > 0.0001f && !delayBuffer.empty())
+    {
+        const size_t delaySamples = juce::jlimit ((size_t) 1, delayBuffer.size()-1,
+                                                   (size_t) (sr * 0.375));
+        const size_t read = (delayWrite + delayBuffer.size() - delaySamples) % delayBuffer.size();
+        const float echo = delayBuffer[read];
+        delayBuffer[delayWrite] = saturated + echo * (0.15f + delayMix * 0.62f);
+        delayWrite = (delayWrite + 1) % delayBuffer.size();
+        saturated += echo * delayMix * 0.48f;
+    }
+    else if (!delayBuffer.empty())
+    {
+        delayBuffer[delayWrite] = saturated;
+        delayWrite = (delayWrite + 1) % delayBuffer.size();
+    }
+
+    // Four parallel feedback combs create a compact room/plate-like reverb.
+    const float reverbMix = value ("reverb");
+    if (reverbMix > 0.0001f)
+    {
+        float wet = 0.0f;
+        for (size_t i = 0; i < reverbCombBuffers.size(); ++i)
+        {
+            auto& line = reverbCombBuffers[i];
+            if (line.empty()) continue;
+            auto& position = reverbCombPositions[i];
+            const float delayed = line[position];
+            line[position] = saturated * 0.22f + delayed * (0.68f + reverbMix * 0.20f);
+            position = (position + 1) % line.size();
+            wet += delayed;
+        }
+        wet *= 0.25f;
+        saturated += wet * reverbMix * 0.72f;
+    }
+
     const float gain = juce::Decibels::decibelsToGain (outDb);
     const float envelope = ampEnvelope.getNextSample();
     age += 1.0 / sr;
