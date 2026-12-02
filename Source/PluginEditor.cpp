@@ -1118,6 +1118,94 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setGradientFill (cemeteryHaze);
     g.fillRect (juce::Rectangle<float> (14.0f,muralTop,W-28.0f,muralBottom-muralTop));
 
+    // Cinematic moon: layered atmospheric bloom, a cold stone disc and crater relief.
+    const float skyDrift = std::sin (animationFrame * .012f) * 5.0f;
+    const float moonX = W * .785f + skyDrift;
+    const float moonY = muralTop + 61.0f;
+    const float moonR = juce::jmin (76.0f, H * .112f);
+    const float moonPulse = .92f + .08f * std::sin (animationFrame * .027f);
+    juce::ColourGradient moonBloom (juce::Colour (0xffe8d29a).withAlpha (.20f * moonPulse),
+                                    moonX, moonY,
+                                    juce::Colour (0xffb38a42).withAlpha (0.0f),
+                                    moonX + moonR * 2.8f, moonY + moonR * 2.5f, true);
+    g.setGradientFill (moonBloom);
+    g.fillEllipse (moonX-moonR*2.8f, moonY-moonR*2.8f, moonR*5.6f, moonR*5.6f);
+    juce::ColourGradient moonFace (juce::Colour (0xffe7dfc1), moonX-moonR*.45f, moonY-moonR*.55f,
+                                   juce::Colour (0xff766b4e), moonX+moonR*.72f, moonY+moonR*.78f, true);
+    g.setGradientFill (moonFace);
+    g.fillEllipse (moonX-moonR, moonY-moonR, moonR*2.0f, moonR*2.0f);
+    g.setColour (juce::Colour (0xfff1e5c3).withAlpha (.22f));
+    g.drawEllipse (moonX-moonR, moonY-moonR, moonR*2.0f, moonR*2.0f, 1.4f);
+    for (int crater=0; crater<13; ++crater)
+    {
+        const float a = crater * 2.39996f;
+        const float rr = moonR * (.12f + (float)((crater*17)%61) / 100.0f);
+        const float cr = moonR * (.035f + (float)(crater%4) * .012f);
+        const float cx = moonX + std::cos (a) * rr;
+        const float cy = moonY + std::sin (a) * rr;
+        g.setColour (juce::Colour (0xff625b48).withAlpha (.10f + (crater%3)*.025f));
+        g.fillEllipse (cx-cr,cy-cr*.72f,cr*2.0f,cr*1.44f);
+        g.setColour (juce::Colour (0xfffff0cc).withAlpha (.12f));
+        g.drawArc (cx-cr,cy-cr*.72f,cr*2.0f,cr*1.44f,.15f,2.45f, .7f);
+    }
+
+    // Broad, broken cloud shelves drift across the moon; soft underlayers create depth.
+    for (int layer=0; layer<6; ++layer)
+    {
+        const float drift = std::sin (animationFrame*.009f + layer*.8f) * (8.0f+layer*2.0f);
+        const float cy = muralTop + 24.0f + layer*27.0f;
+        juce::Path cloud;
+        cloud.startNewSubPath (W*.19f+drift,cy+9.0f);
+        cloud.cubicTo (W*.31f+drift,cy-18.0f,W*.38f+drift,cy+19.0f,W*.49f+drift,cy-2.0f);
+        cloud.cubicTo (W*.59f+drift,cy-26.0f,W*.69f+drift,cy+13.0f,W*.82f+drift,cy-7.0f);
+        cloud.cubicTo (W*.89f+drift,cy-17.0f,W*.94f+drift,cy+4.0f,W*.99f,cy-5.0f);
+        g.setColour (juce::Colour (0xff080b0a).withAlpha (.20f+layer*.012f));
+        g.strokePath (cloud,juce::PathStrokeType (13.0f+layer*2.0f,
+                                                   juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+        g.setColour (juce::Colour (0xffd6c59d).withAlpha (.035f+layer*.004f));
+        g.strokePath (cloud,juce::PathStrokeType (1.2f,
+                                                   juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+    }
+
+    // A narrow shaft of moonlight cuts through the cloud gaps into the graveyard.
+    juce::Path moonRay;
+    moonRay.startNewSubPath (moonX-moonR*.28f,moonY+moonR*.72f);
+    moonRay.lineTo (moonX-moonR*.95f,muralBottom);
+    moonRay.lineTo (moonX+moonR*1.75f,muralBottom);
+    moonRay.lineTo (moonX+moonR*.35f,moonY+moonR*.66f);
+    moonRay.closeSubPath();
+    g.setColour (juce::Colour (0xffd8c18a).withAlpha (.018f));
+    g.fillPath (moonRay);
+
+    // Twisted leafless branches frame the panorama without competing with controls.
+    for (int side=0; side<2; ++side)
+    {
+        const float tx = side==0 ? W*.035f : W*.965f;
+        const float rootY = muralBottom + 8.0f;
+        const float dir = side==0 ? 1.0f : -1.0f;
+        juce::Path trunk;
+        trunk.startNewSubPath (tx,rootY);
+        trunk.cubicTo (tx+dir*18.0f,rootY-83.0f,tx-dir*9.0f,rootY-154.0f,tx+dir*22.0f,rootY-225.0f);
+        trunk.cubicTo (tx+dir*28.0f,rootY-270.0f,tx+dir*11.0f,rootY-298.0f,tx+dir*38.0f,rootY-329.0f);
+        g.setColour (juce::Colour (0xff010302).withAlpha (.92f));
+        g.strokePath (trunk,juce::PathStrokeType (9.0f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
+        g.setColour (juce::Colour (0xff6e5a35).withAlpha (.17f));
+        g.strokePath (trunk,juce::PathStrokeType (1.0f));
+        for (int branch=0; branch<5; ++branch)
+        {
+            const float by = rootY-70.0f-branch*43.0f;
+            juce::Path twig;
+            twig.startNewSubPath (tx+dir*(8.0f+branch*2.0f),by);
+            twig.cubicTo (tx+dir*38.0f,by-13.0f,tx+dir*(45.0f+branch*3.0f),by-38.0f,
+                          tx+dir*(70.0f+branch*4.0f),by-51.0f);
+            twig.lineTo (tx+dir*(83.0f+branch*3.0f),by-72.0f);
+            g.setColour (juce::Colour (0xff010302).withAlpha (.88f));
+            g.strokePath (twig,juce::PathStrokeType (3.2f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
+        }
+    }
+
     // Layered black pine silhouettes establish depth behind the grave markers.
     // Their broken crowns and uneven branches avoid the repeated "stamp" look.
     for (int i=0; i<13; ++i)
@@ -1224,7 +1312,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     // rims make the mist read as damp air instead of flat translucent ovals.
     for (int i=0; i<11; ++i)
     {
-        const float x = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float baseX = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float x = std::fmod (baseX + animationFrame*(.16f+(i%3)*.055f) + getWidth(), (float)getWidth());
         const float y = muralBottom - 51.0f + (float)((i*17)%31);
         const float w = W*(.13f+(float)(i%4)*.035f);
         juce::ColourGradient mist (juce::Colour (0xffb5a078).withAlpha (.065f),
@@ -1239,13 +1328,27 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     // Ground fog rolls across the lower edge in overlapping, translucent layers.
     for (int i=0; i<7; ++i)
     {
-        const float x = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float baseX = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float x = std::fmod (baseX + animationFrame*(.28f+(i%2)*.09f) + getWidth(), (float)getWidth());
         const float y = muralBottom - 35.0f + (float)((i*17)%19);
         juce::ColourGradient mist (juce::Colour (0xffa18b5b).withAlpha (.075f),
                                    x,y,juce::Colour (0xff11120d).withAlpha (0.0f),
                                    x+W*.22f,y+8.0f,false);
         g.setGradientFill (mist);
         g.fillEllipse (x-W*.08f,y-10.0f,W*.28f,24.0f);
+    }
+
+    // Slow, sparse airborne ash catches the moonlight and adds a sense of scale.
+    for (int mote=0; mote<38; ++mote)
+    {
+        const float baseX = (float)((mote*193+47)%juce::jmax (1,getWidth()));
+        const float driftX = std::fmod (baseX + animationFrame*(.12f+(mote%4)*.035f) + getWidth(),
+                                       (float)getWidth());
+        const float driftY = muralTop + 18.0f + (float)((mote*71)%juce::jmax (1,(int)(muralBottom-muralTop-25.0f)));
+        const float flicker = .35f + .65f * std::sin (animationFrame*.045f+mote*1.7f) * std::sin (animationFrame*.045f+mote*1.7f);
+        const float radius = .7f + (mote%3)*.35f;
+        g.setColour (juce::Colour (0xffd9c28b).withAlpha (.10f*flicker));
+        g.fillEllipse (driftX,driftY,radius,radius);
     }
 
     // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
