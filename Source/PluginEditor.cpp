@@ -61,7 +61,7 @@ void drawSkullEmblem (juce::Graphics& g, float cx, float cy, float s, float alph
         g.drawLine (tx, cy+s*.20f, tx, cy+s*.39f, .8f);
     }
     g.setColour (bone.withAlpha (.55f));
-    g.drawArc (cx-s*.43f, cy-s*.43f, s*.86f, s*.76f, .2f, 2.8f, 1.0f);
+    g.drawEllipse (cx-s*.43f, cy-s*.43f, s*.86f, s*.76f, 1.0f);
 }
 
 void drawCornerFiligree (juce::Graphics& g, float x, float y, float sx, float sy)
@@ -339,8 +339,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     drawCornerFiligree (g, W-18.0f, 18.0f, -1.0f, 1.0f);
     drawCornerFiligree (g, 18.0f, H-18.0f, 1.0f, -1.0f);
     drawCornerFiligree (g, W-18.0f, H-18.0f, -1.0f, -1.0f);
-    drawRivet (25.0f, 25.0f, 5.0f); drawRivet (W-25.0f, 25.0f, 5.0f);
-    drawRivet (25.0f, H-25.0f, 5.0f); drawRivet (W-25.0f, H-25.0f, 5.0f);
+    drawRivet (g, 25.0f, 25.0f, 5.0f); drawRivet (g, W-25.0f, 25.0f, 5.0f);
+    drawRivet (g, 25.0f, H-25.0f, 5.0f); drawRivet (g, W-25.0f, H-25.0f, 5.0f);
 
     // Cemetery panorama behind the upper controls.
     const float headerBottom = H * .205f;
@@ -396,7 +396,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (yellowDim); g.drawLine (28, 139, W-28, 139, 1.5f);
 
     // Small bone-and-brass crest between the wordmark and the cemetery keeper.
-    drawSkullEmblem (W*.555f, 82.0f, 48.0f, .88f);
+    drawSkullEmblem (g, W*.555f, 82.0f, 48.0f, .88f);
     g.setColour (yellowDim.withAlpha (.6f));
     g.drawLine (W*.555f-34.0f, 117.0f, W*.555f-15.0f, 117.0f, 1.0f);
     g.drawLine (W*.555f+15.0f, 117.0f, W*.555f+34.0f, 117.0f, 1.0f);
