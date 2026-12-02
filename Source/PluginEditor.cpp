@@ -287,7 +287,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     eyeGlint.startNewSubPath (cx+s*8, groundY-s*142.5f);
     eyeGlint.lineTo (cx+s*12, groundY-s*143);
     eyeGlint.applyTransform (headTransform);
-    g.setColour (juce::Colour (0xffc18a36).withAlpha (.20f + .08f*std::sin (animationFrame*.09f)));
+    g.setColour (juce::Colour (0xffc18a36).withAlpha (.20f + .08f*std::sin (nod*12.0f)));
     g.strokePath (eyeGlint, juce::PathStrokeType (s*.75f));
 
     // Wide, soft-brimmed black bucket hat: the defining silhouette.
