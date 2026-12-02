@@ -146,6 +146,156 @@ void drawStoneCrack (juce::Graphics& g, float x, float y, float scale, bool mirr
     g.strokePath (branch, juce::PathStrokeType (1.0f));
 }
 
+
+void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float nod)
+{
+    const auto black = juce::Colour (0xff030403);
+    const auto cloth = juce::Colour (0xff11120f);
+    const auto clothHi = juce::Colour (0xff292a23);
+    const auto edge = juce::Colour (0xff8b6b27);
+    const auto steel = juce::Colour (0xff77766b);
+    const auto steelHi = juce::Colour (0xffc2bda5);
+
+    // Long-handled cemetery shovel, planted firmly beside the keeper.
+    juce::Path shaft;
+    shaft.startNewSubPath (cx+s*49, groundY-s*4);
+    shaft.lineTo (cx+s*83, groundY-s*158);
+    g.setColour (black);
+    g.strokePath (shaft, juce::PathStrokeType (s*7.0f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+    g.setColour (juce::Colour (0xff493b25));
+    g.strokePath (shaft, juce::PathStrokeType (s*4.1f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+    g.setColour (juce::Colour (0xff9a7840).withAlpha (.7f));
+    g.strokePath (shaft, juce::PathStrokeType (s*.8f));
+
+    juce::Path blade;
+    blade.startNewSubPath (cx+s*73, groundY-s*159);
+    blade.lineTo (cx+s*94, groundY-s*165);
+    blade.lineTo (cx+s*111, groundY-s*133);
+    blade.quadraticTo (cx+s*112, groundY-s*126, cx+s*103, groundY-s*123);
+    blade.lineTo (cx+s*79, groundY-s*129);
+    blade.closeSubPath();
+    juce::ColourGradient iron (steelHi, cx+s*78, groundY-s*164,
+                               juce::Colour (0xff282923), cx+s*108, groundY-s*126, false);
+    g.setGradientFill (iron); g.fillPath (blade);
+    g.setColour (black); g.strokePath (blade, juce::PathStrokeType (s*2.0f));
+    g.setColour (steelHi.withAlpha (.65f));
+    g.drawLine (cx+s*82, groundY-s*155, cx+s*99, groundY-s*132, s*.9f);
+    g.setColour (juce::Colour (0xff4c4a40));
+    g.drawLine (cx+s*86, groundY-s*151, cx+s*103, groundY-s*136, s*.7f);
+
+    // Heavy boots and a broad, weather-beaten coat.
+    juce::Path boots;
+    boots.addRoundedRectangle (cx-s*43, groundY-s*23, s*34, s*22, s*5);
+    boots.addRoundedRectangle (cx+s*10, groundY-s*23, s*35, s*22, s*5);
+    g.setColour (black); g.fillPath (boots);
+    g.setColour (clothHi.withAlpha (.65f));
+    g.drawLine (cx-s*38, groundY-s*7, cx-s*12, groundY-s*7, s*1.5f);
+    g.drawLine (cx+s*15, groundY-s*7, cx+s*42, groundY-s*7, s*1.5f);
+
+    juce::Path coat;
+    coat.startNewSubPath (cx-s*27, groundY-s*111);
+    coat.quadraticTo (cx-s*49, groundY-s*91, cx-s*55, groundY-s*48);
+    coat.lineTo (cx-s*65, groundY-s*3);
+    coat.quadraticTo (cx-s*34, groundY+s*2, cx, groundY-s*4);
+    coat.quadraticTo (cx+s*35, groundY+s*2, cx+s*65, groundY-s*3);
+    coat.lineTo (cx+s*52, groundY-s*53);
+    coat.quadraticTo (cx+s*45, groundY-s*94, cx+s*26, groundY-s*111);
+    coat.closeSubPath();
+    juce::ColourGradient coatShade (clothHi, cx-s*43, groundY-s*112,
+                                    black, cx+s*47, groundY-s*10, false);
+    g.setGradientFill (coatShade); g.fillPath (coat);
+    g.setColour (juce::Colour (0xff49483d).withAlpha (.62f));
+    g.strokePath (coat, juce::PathStrokeType (s*1.3f));
+    g.setColour (juce::Colour (0xff77705a).withAlpha (.23f));
+    g.drawLine (cx-s*25, groundY-s*91, cx-s*35, groundY-s*15, s*1.2f);
+    g.drawLine (cx+s*24, groundY-s*88, cx+s*38, groundY-s*14, s*1.0f);
+    g.setColour (black);
+    g.drawLine (cx, groundY-s*104, cx-s*3, groundY-s*9, s*3.0f);
+
+    // One gloved hand grips the shovel shaft.
+    juce::Path glove;
+    glove.addRoundedRectangle (cx+s*38, groundY-s*105, s*18, s*21, s*5);
+    g.setColour (juce::Colour (0xff090a08)); g.fillPath (glove);
+    g.setColour (clothHi.withAlpha (.55f));
+    g.drawLine (cx+s*42, groundY-s*101, cx+s*51, groundY-s*91, s*.8f);
+
+    // Neck and hood rise from the coat; the face remains completely anonymous.
+    juce::Path hood;
+    hood.addEllipse (cx-s*31, groundY-s*157, s*62, s*70);
+    juce::ColourGradient hoodShade (juce::Colour (0xff292a24), cx-s*25, groundY-s*157,
+                                    black, cx+s*28, groundY-s*91, false);
+    g.setGradientFill (hoodShade); g.fillPath (hood);
+    g.setColour (juce::Colour (0xff555247).withAlpha (.45f));
+    g.strokePath (hood, juce::PathStrokeType (s*1.1f));
+
+    // Head assembly pivots at the collar, giving the nod a real hinge point.
+    const float pivotY = groundY-s*116;
+    const auto headTransform = juce::AffineTransform::rotation (nod, cx, pivotY);
+    juce::Path head;
+    head.addRoundedRectangle (cx-s*23, groundY-s*164, s*46, s*58, s*13);
+    head.applyTransform (headTransform);
+    juce::ColourGradient mask (juce::Colour (0xff24251f), cx-s*19, groundY-s*164,
+                               juce::Colour (0xff050605), cx+s*21, groundY-s*108, false);
+    g.setGradientFill (mask); g.fillPath (head);
+    g.setColour (juce::Colour (0xff55554a).withAlpha (.55f));
+    g.strokePath (head, juce::PathStrokeType (s*1.0f));
+
+    // Matte balaclava folds and stitched lower seam, not cartoon eyes.
+    juce::Path maskFold;
+    maskFold.startNewSubPath (cx-s*18, groundY-s*133);
+    maskFold.quadraticTo (cx, groundY-s*126, cx+s*18, groundY-s*133);
+    maskFold.startNewSubPath (cx-s*14, groundY-s*119);
+    maskFold.quadraticTo (cx, groundY-s*115, cx+s*14, groundY-s*119);
+    maskFold.applyTransform (headTransform);
+    g.setColour (juce::Colour (0xff77766a).withAlpha (.34f));
+    g.strokePath (maskFold, juce::PathStrokeType (s*.8f));
+
+    // Wide, soft-brimmed black bucket hat: the defining silhouette.
+    juce::Path hat;
+    hat.startNewSubPath (cx-s*48, groundY-s*151);
+    hat.quadraticTo (cx-s*43, groundY-s*181, cx-s*21, groundY-s*184);
+    hat.lineTo (cx+s*20, groundY-s*184);
+    hat.quadraticTo (cx+s*43, groundY-s*179, cx+s*47, groundY-s*151);
+    hat.quadraticTo (cx+s*25, groundY-s*145, cx, groundY-s*148);
+    hat.quadraticTo (cx-s*25, groundY-s*145, cx-s*48, groundY-s*151);
+    hat.closeSubPath();
+    hat.applyTransform (headTransform);
+    juce::ColourGradient hatShade (juce::Colour (0xff25261f), cx-s*30, groundY-s*183,
+                                   black, cx+s*34, groundY-s*146, false);
+    g.setGradientFill (hatShade); g.fillPath (hat);
+    g.setColour (juce::Colour (0xff5b5848).withAlpha (.55f));
+    g.strokePath (hat, juce::PathStrokeType (s*1.0f));
+
+    juce::Path hatBand;
+    hatBand.startNewSubPath (cx-s*35, groundY-s*154);
+    hatBand.quadraticTo (cx, groundY-s*149, cx+s*35, groundY-s*154);
+    hatBand.applyTransform (headTransform);
+    g.setColour (edge.withAlpha (.62f));
+    g.strokePath (hatBand, juce::PathStrokeType (s*1.3f));
+
+    // Small worn seams and rivet-like eyelet on the hat; no glowing pupils.
+    for (int i=0; i<5; ++i)
+    {
+        const float px = cx-s*26+i*s*13;
+        juce::Path stitch;
+        stitch.startNewSubPath (px, groundY-s*174);
+        stitch.lineTo (px+s*3, groundY-s*172);
+        stitch.applyTransform (headTransform);
+        g.setColour (juce::Colour (0xff777263).withAlpha (.35f));
+        g.strokePath (stitch, juce::PathStrokeType (s*.65f));
+    }
+    juce::Path eyelet;
+    eyelet.addEllipse (cx+s*27, groundY-s*174, s*3.2f, s*3.2f);
+    eyelet.applyTransform (headTransform);
+    g.setColour (edge.withAlpha (.72f)); g.fillPath (eyelet);
+
+    // Ragged coat hem and a faint ground shadow anchor the figure in the scene.
+    g.setColour (juce::Colour (0xff020302).withAlpha (.75f));
+    g.fillEllipse (cx-s*72, groundY-s*5, s*155, s*10);
+}
+
 void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alpha)
 {
     juce::Path p;
@@ -653,24 +803,10 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     }
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
-    // Animated cemetery keeper, kept to the right so the logo stays readable.
-    const float sway = std::sin (animationFrame*.022f) * 3.5f;
-    const float glow = .55f + .4f * std::sin (animationFrame*.085f);
-    juce::Path cloak;
-    cloak.startNewSubPath (W-310, headerBottom);
-    cloak.lineTo (W-286+sway, 88);
-    cloak.quadraticTo (W-242+sway, 32, W-190, 87);
-    cloak.lineTo (W-130, headerBottom);
-    cloak.closeSubPath();
-    g.setColour (juce::Colour (0xff020302)); g.fillPath (cloak);
-    g.setColour (yellowDim.withAlpha (.55f)); g.strokePath (cloak, juce::PathStrokeType (2));
-    g.setColour (juce::Colour (0xff030302)); g.fillEllipse (W-277+sway, 40, 110, 88);
-    juce::Path hat;
-    hat.addTriangle (W-302+sway, 72, W-139+sway, 72, W-220+sway, 9);
-    g.setColour (juce::Colour (0xff020201)); g.fillPath (hat);
-    g.setColour (yellowDim.withAlpha (.8f)); g.drawLine (W-305+sway, 72, W-136+sway, 72, 3);
-    g.setColour (yellow.withAlpha (glow));
-    g.fillEllipse (W-237+sway, 91, 11, 4); g.fillEllipse (W-204+sway, 91, 11, 4);
+    // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
+    const floatBob = std::sin (animationFrame * .045f) * 1.2f;
+    const nod = std::sin (animationFrame * .13f) * .095f;
+    drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod);
 
     // Header typography and top-right mode/action buttons.
     g.setColour (yellow);
