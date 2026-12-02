@@ -804,8 +804,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
     // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
-    const floatBob = std::sin (animationFrame * .045f) * 1.2f;
-    const nod = std::sin (animationFrame * .13f) * .095f;
+    const float floatBob = std::sin (animationFrame * .045f) * 1.2f;
+    const float nod = std::sin (animationFrame * .13f) * .095f;
     drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod);
 
     // Header typography and top-right mode/action buttons.
