@@ -1014,6 +1014,55 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         }
     }
 
+    // Four-band saturation workbench. These controls were previously laid out
+    // in resized(), but never added to the component tree or attached to APVTS.
+    multibandToggle.setClickingTogglesState (true);
+    multibandToggle.setTooltip ("Enable or bypass the four-band saturator");
+    multibandToggle.setColour (juce::ToggleButton::textColourId, yellowHot);
+    multibandToggle.setColour (juce::ToggleButton::tickColourId, yellow);
+    multibandToggle.setColour (juce::ToggleButton::tickDisabledColourId, yellowDim);
+    addAndMakeVisible (multibandToggle);
+    satEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        (processor.parameters, "sat_enable", multibandToggle);
+
+    const std::array<const char*, 4> satIds { "sat_low", "sat_lowmid", "sat_highmid", "sat_high" };
+    const std::array<const char*, 4> satNames { "LOW", "LOW-MID", "HIGH-MID", "HIGH" };
+    const juce::StringArray satTypes { "SOFT CLIP", "HARD CLIP", "TUBE", "TAPE", "FOLD", "DIODE" };
+    for (int band = 0; band < 4; ++band)
+    {
+        auto& label = satBandLabels[(size_t) band];
+        label.setText (satNames[(size_t) band], juce::dontSendNotification);
+        label.setJustificationType (juce::Justification::centred);
+        label.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold).withName ("Arial")));
+        label.setColour (juce::Label::textColourId, parchment);
+        addAndMakeVisible (label);
+
+        auto& drive = satDriveSliders[(size_t) band];
+        drive.setSliderStyle (juce::Slider::LinearHorizontal);
+        drive.setTextBoxStyle (juce::Slider::TextBoxRight, false, 42, 16);
+        drive.setNumDecimalPlacesToDisplay (1);
+        drive.setColour (juce::Slider::trackColourId, yellowDim);
+        drive.setColour (juce::Slider::thumbColourId, yellowHot);
+        drive.setColour (juce::Slider::backgroundColourId, voidBlack);
+        drive.setColour (juce::Slider::textBoxTextColourId, yellowHot);
+        drive.setColour (juce::Slider::textBoxBackgroundColourId, voidBlack);
+        drive.setColour (juce::Slider::textBoxOutlineColourId, yellowDim);
+        drive.setTooltip (juce::String (satNames[(size_t) band]) + " band drive (dB)");
+        addAndMakeVisible (drive);
+        satDriveAttachments[(size_t) band] =
+            std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+                (processor.parameters, satIds[(size_t) band], drive);
+
+        auto& type = satTypeBoxes[(size_t) band];
+        for (int item = 0; item < satTypes.size(); ++item)
+            type.addItem (satTypes[item], item + 1);
+        type.setTooltip (juce::String (satNames[(size_t) band]) + " saturation algorithm");
+        addAndMakeVisible (type);
+        satTypeAttachments[(size_t) band] =
+            std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+                (processor.parameters, juce::String (satIds[(size_t) band]) + "_type", type);
+    }
+
     for (size_t i = 0; i < modules.size(); ++i)
     {
         modules[i].setVisible (false); // panels are custom-painted to match the reference artwork
@@ -1667,8 +1716,9 @@ void ZaagForgeAudioProcessorEditor::resized()
     for (int band = 0; band < 4; ++band)
     {
         const int bx = (int)(rightX + band * satW);
-        satDriveSliders[(size_t) band].setBounds (bx+5, (int)satY+1, (int)satW-10, 17);
-        satTypeBoxes[(size_t) band].setBounds (bx+8, (int)satY+19, (int)satW-16, 19);
+        satBandLabels[(size_t) band].setBounds (bx+3, (int)satY-14, (int)satW-6, 13);
+        satDriveSliders[(size_t) band].setBounds (bx+3, (int)satY, (int)satW-6, 18);
+        satTypeBoxes[(size_t) band].setBounds (bx+8, (int)satY+19, (int)satW-16, 20);
     }
     title.setBounds(24,20,(int)(W*.46f),82);
     subtitle.setBounds(40,106,(int)(W*.48f),24);
@@ -1680,6 +1730,7 @@ void ZaagForgeAudioProcessorEditor::resized()
     multibandToggle.setVisible (true);
     for (int band = 0; band < 4; ++band)
     {
+        satBandLabels[(size_t) band].setVisible (true);
         satDriveSliders[(size_t) band].setVisible (true);
         satTypeBoxes[(size_t) band].setVisible (true);
     }
