@@ -2045,10 +2045,34 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     const bool satActive = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     auto drawDisplay = [&g, this, satActive] (juce::Rectangle<float> r, bool spectrum)
     {
-        g.setColour (juce::Colour (0xff020402)); g.fillRoundedRectangle (r, 5);
-        juce::ColourGradient bezel (juce::Colour (0xff4a3b19), r.getX(), r.getY(),
-                                    juce::Colour (0xff080906), r.getRight(), r.getBottom(), false);
-        g.setGradientFill (bezel); g.drawRoundedRectangle (r.expanded (3), 7, 5);
+        // Heavy cast-metal housing: deep shadow, oxidised steel body and stepped brass lips.
+        const auto housing = r.expanded (9.0f);
+        g.setColour (juce::Colour (0xff010201).withAlpha (.96f));
+        g.fillRoundedRectangle (housing.translated (3.0f, 6.0f), 9.0f);
+        juce::ColourGradient ironBody (juce::Colour (0xff5b5035), housing.getX(), housing.getY(),
+                                       juce::Colour (0xff080a08), housing.getRight(), housing.getBottom(), false);
+        g.setGradientFill (ironBody);
+        g.fillRoundedRectangle (housing, 8.0f);
+        g.setColour (juce::Colour (0xffb18a3d).withAlpha (.52f));
+        g.drawRoundedRectangle (housing.reduced (1.0f), 7.0f, 1.4f);
+        g.setColour (juce::Colour (0xff080906));
+        g.drawRoundedRectangle (housing.reduced (3.5f), 6.0f, 2.2f);
+        g.setColour (juce::Colour (0xffc7a45a).withAlpha (.34f));
+        g.drawRoundedRectangle (housing.reduced (5.0f), 5.0f, .8f);
+
+        // Recessed cavity and black gasket separate the glass from the metal.
+        g.setColour (juce::Colour (0xff020302));
+        g.fillRoundedRectangle (r.expanded (2.0f), 5.0f);
+        g.setColour (juce::Colour (0xffb28a3c).withAlpha (.34f));
+        g.drawRoundedRectangle (r.expanded (1.0f), 5.0f, 1.0f);
+        juce::ColourGradient glass (juce::Colour (0xff101711), r.getX(), r.getY(),
+                                    juce::Colour (0xff010403), r.getRight(), r.getBottom(), false);
+        g.setGradientFill (glass);
+        g.fillRoundedRectangle (r, 4.0f);
+        juce::Path glassClip;
+        glassClip.addRoundedRectangle (r, 4.0f);
+        g.saveState();
+        g.reduceClipRegion (glassClip);
         g.setColour (yellowDim.withAlpha (.5f)); g.drawRoundedRectangle (r, 5, 1.2f);
         g.setColour (juce::Colour (0xffffd45a).withAlpha (.18f));
         g.drawRoundedRectangle (r.reduced (2.0f), 4, .65f);
@@ -2205,6 +2229,30 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (yellowDim.withAlpha (.45f));
             g.drawHorizontalLine ((int) r.getCentreY(), r.getX()+4, r.getRight()-4);
         }
+
+        // Restrained glass reflections and grime; the live trace remains readable.
+        juce::ColourGradient reflection (juce::Colour (0xfffff0c4).withAlpha (.095f),
+                                         r.getX(), r.getY(),
+                                         juce::Colour (0xfffff0c4).withAlpha (0.0f),
+                                         r.getX()+r.getWidth()*.48f, r.getY()+r.getHeight()*.62f, false);
+        g.setGradientFill (reflection);
+        juce::Path sheen;
+        sheen.startNewSubPath (r.getX()+r.getWidth()*.04f, r.getY());
+        sheen.lineTo (r.getX()+r.getWidth()*.24f, r.getY());
+        sheen.lineTo (r.getX()+r.getWidth()*.58f, r.getBottom());
+        sheen.lineTo (r.getX()+r.getWidth()*.43f, r.getBottom());
+        sheen.closeSubPath();
+        g.fillPath (sheen);
+        g.setColour (juce::Colour (0xffd5bd80).withAlpha (.10f));
+        g.drawLine (r.getX()+8.0f, r.getY()+2.0f, r.getRight()-10.0f, r.getY()+2.0f, .65f);
+        g.restoreState();
+
+        // Four countersunk fasteners lock the display cassette into the console.
+        const float bolt = juce::jlimit (2.2f, 3.2f, r.getHeight()*.075f);
+        drawRivet (g, housing.getX()+5.0f, housing.getY()+5.0f, bolt);
+        drawRivet (g, housing.getRight()-5.0f, housing.getY()+5.0f, bolt);
+        drawRivet (g, housing.getX()+5.0f, housing.getBottom()-5.0f, bolt);
+        drawRivet (g, housing.getRight()-5.0f, housing.getBottom()-5.0f, bolt);
     };
     if (!transitionActive)
     {
@@ -2270,7 +2318,28 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                                        juce::Colour (0xff100f0a), x+cardW, y+h, false);
             g.setGradientFill (rock); g.fillPath (slab);
             ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cardW, h }, .92f);
-            g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
+
+            // The stone is seated in a forged iron cradle, not painted onto the panel.
+            g.setColour (juce::Colour (0xff020302).withAlpha (.96f));
+            g.strokePath (slab, juce::PathStrokeType (8.0f));
+            g.setColour (juce::Colour (0xff8c7139).withAlpha (.58f));
+            g.strokePath (slab, juce::PathStrokeType (3.0f));
+            g.setColour (juce::Colour (0xffd4b66b).withAlpha (.28f));
+            g.strokePath (slab, juce::PathStrokeType (1.0f));
+            juce::Path inset = slab;
+            inset.applyTransform (juce::AffineTransform::scale (.965f, .955f,
+                x+cardW*.5f, y+h*.5f));
+            g.setColour (juce::Colour (0xff050604).withAlpha (.52f));
+            g.strokePath (inset, juce::PathStrokeType (1.2f));
+            g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f));
+            g.strokePath (slab, juce::PathStrokeType (1.0f));
+
+            // Forged retaining pins and tiny worn edge catches.
+            const float pin = juce::jlimit (2.0f, 3.2f, h*.035f);
+            drawRivet (g, x+cardW*.145f, y+h*.20f, pin);
+            drawRivet (g, x+cardW*.855f, y+h*.20f, pin);
+            drawRivet (g, x+cardW*.145f, y+h*.82f, pin);
+            drawRivet (g, x+cardW*.855f, y+h*.82f, pin);
             g.setColour (parchment.withAlpha (.12f));
             for (int k=0; k<19; ++k)
             {
