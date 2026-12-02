@@ -1195,36 +1195,54 @@ ZaagForgeAudioProcessorEditor::~ZaagForgeAudioProcessorEditor()
 void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 {
     const bool changingMode = startupComplete && !aboutOpen && easy != easyMode;
-    if (changingMode)
+
+    // Capture complete workbench tiles, not just JUCE child controls. The
+    // snapshot includes the custom-painted tombstones, glass bezels, waveform,
+    // spectrum, labels and any controls layered over those surfaces.
+    auto captureWorkbench = [this] (std::vector<TransitionItem>& destination, bool mode)
     {
-        // Snapshot only the outgoing workbench controls. The cemetery backdrop,
-        // frame, title and mode buttons remain live and perfectly stationary.
-        transitionItems.clear();
-        auto capture = [this] (juce::Component& component)
+        destination.clear();
+        const auto full = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+        if (full.isNull())
+            return;
+
+        const float W = (float) getWidth(), H = (float) getHeight();
+        auto addTile = [&] (juce::Rectangle<float> area)
         {
-            if (! component.isVisible() || component.getWidth() <= 0 || component.getHeight() <= 0)
+            auto bounds = area.getSmallestIntegerContainer().getIntersection (getLocalBounds());
+            if (bounds.isEmpty())
                 return;
-            auto image = component.createComponentSnapshot (component.getLocalBounds(), true, 1.0f);
-            if (! image.isNull())
-                transitionItems.push_back ({ std::move (image), component.getBounds() });
+            auto tile = full.getClippedImage (bounds);
+            if (!tile.isNull())
+                destination.push_back ({ std::move (tile), bounds });
         };
-        for (auto& control : controls)
+
+        const float margin = W*.035f, gap = W*.012f;
+        const float cell = (W-2.0f*margin-8.0f*gap)/9.0f;
+        const float topY = H*.215f, bottomY = H*.575f;
+        const float easyCell = W*.235f, easyGap = W*.025f;
+        const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
+
+        for (int i=0; i<9; ++i)
         {
-            capture (control->slider);
-            capture (control->choice);
-            capture (control->label);
+            const float x = mode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
+            const float y = mode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
+            const float cardW = mode ? easyCell : cell;
+            const float cardH = mode ? H*.16f : (i<4 ? H*.155f : H*.215f);
+            addTile ({ x-5.0f, y-5.0f, cardW+10.0f, cardH+28.0f });
         }
-        capture (multibandToggle);
-        for (int band = 0; band < 4; ++band)
-        {
-            capture (satBandLabels[(size_t) band]);
-            capture (satDriveSliders[(size_t) band]);
-            capture (satTypeBoxes[(size_t) band]);
-        }
-        transitionProgress = 0.0f;
-        transitionOffset = easy ? -(float) getWidth() : (float) getWidth();
-        transitionActive = ! transitionItems.empty();
-    }
+
+        const float displayY = mode ? H*.745f : H*.385f;
+        const float displayH = mode ? H*.135f : H*.155f;
+        const float leftX = mode ? W*.105f : W*.045f;
+        const float leftW = mode ? W*.79f : W*.405f;
+        addTile ({ leftX-23.0f, displayY-25.0f, leftW+46.0f, displayH+34.0f });
+        if (!mode)
+            addTile ({ W*.475f-7.0f, displayY-25.0f, W*.405f+14.0f, displayH+34.0f });
+    };
+
+    if (changingMode)
+        captureWorkbench (transitionItems, easyMode);
 
     easyMode = easy;
     const bool showUi = startupComplete;
@@ -1253,7 +1271,20 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
         satDriveSliders[(size_t) band].setVisible (satVisible);
         satTypeBoxes[(size_t) band].setVisible (satVisible);
     }
+
+    // Lay out the destination page at its real coordinates, then snapshot it.
+    // Only after capture do we offset live controls beyond the incoming edge.
+    transitionActive = false;
     resized();
+    if (changingMode)
+    {
+        captureWorkbench (incomingTransitionItems, easyMode);
+        transitionProgress = 0.0f;
+        transitionOffset = easy ? -(float) getWidth() : (float) getWidth();
+        transitionActive = !transitionItems.empty() || !incomingTransitionItems.empty();
+        applyTransitionOffset();
+    }
+    repaint();
 }
 
 void ZaagForgeAudioProcessorEditor::applyTransitionOffset()
@@ -2175,26 +2206,30 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
             g.drawHorizontalLine ((int) r.getCentreY(), r.getX()+4, r.getRight()-4);
         }
     };
-    drawDisplay ({leftX, displayY, leftW, displayH}, false);
-    if (!easyMode)
-        drawDisplay ({rightX, displayY, rightW, displayH}, true);
-    g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
-    g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
-    if (!easyMode)
-        g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
-
-    // Side-mounted vertical LED meters belong to the expanded PRO workbench.
-    if (!easyMode) for (int side=0; side<2; ++side)
+    if (!transitionActive)
     {
-        const float x = side==0 ? 20.0f : W-34.0f;
-        g.setColour (juce::Colour (0xff020302)); g.fillRoundedRectangle (x, displayY-3, 13, displayH+7, 3);
-        for (int i=0; i<22; ++i)
+        drawDisplay ({leftX, displayY, leftW, displayH}, false);
+        if (!easyMode)
+            drawDisplay ({rightX, displayY, rightW, displayH}, true);
+        g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
+        g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
+        if (!easyMode)
+            g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
+    
+        // Side-mounted vertical LED meters belong to the expanded PRO workbench.
+        if (!easyMode) for (int side=0; side<2; ++side)
         {
-            const float threshold = (float) (i + 1) / 22.0f;
-            const bool on = visualiserPeak > threshold * .95f;
-            g.setColour (on ? yellow.withAlpha (.92f) : yellowDim.withAlpha (.22f));
-            g.fillRect (juce::Rectangle<float> (x+3.0f, displayY+displayH-5.0f-i*(displayH-8.0f)/22.0f, 7.0f, 3.0f));
+            const float x = side==0 ? 20.0f : W-34.0f;
+            g.setColour (juce::Colour (0xff020302)); g.fillRoundedRectangle (x, displayY-3, 13, displayH+7, 3);
+            for (int i=0; i<22; ++i)
+            {
+                const float threshold = (float) (i + 1) / 22.0f;
+                const bool on = visualiserPeak > threshold * .95f;
+                g.setColour (on ? yellow.withAlpha (.92f) : yellowDim.withAlpha (.22f));
+                g.fillRect (juce::Rectangle<float> (x+3.0f, displayY+displayH-5.0f-i*(displayH-8.0f)/22.0f, 7.0f, 3.0f));
+            }
         }
+    
     }
 
     // PRO gets its extra divider and lower workbench floor; EASY stays minimal.
@@ -2212,44 +2247,48 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     const float topY = H*.215f, bottomY = H*.575f;
     const float easyCell = W*.235f, easyGap = W*.025f;
     const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
-    for (int i=0; i<9; ++i)
+    if (!transitionActive)
     {
-        const float x = easyMode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
-        const float y = easyMode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
-        const float cardW = easyMode ? easyCell : cell;
-        const float h = easyMode ? H*.16f : (i<4 ? H*.155f : H*.215f);
-        // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
-        juce::Path slab;
-        slab.startNewSubPath (x+cardW*.5f, y);
-        slab.lineTo (x+cardW*.91f, y+h*.15f);
-        slab.lineTo (x+cardW*.89f, y+h*.88f);
-        slab.quadraticTo (x+cardW*.88f, y+h, x+cardW*.72f, y+h);
-        slab.lineTo (x+cardW*.28f, y+h);
-        slab.quadraticTo (x+cardW*.12f, y+h, x+cardW*.11f, y+h*.88f);
-        slab.lineTo (x+cardW*.09f, y+h*.15f);
-        slab.closeSubPath();
-        g.setColour (juce::Colour (0xff010201)); g.fillPath (slab, juce::AffineTransform::translation (2,5));
-        juce::ColourGradient rock (juce::Colour (0xff55482c), x, y,
-                                   juce::Colour (0xff100f0a), x+cardW, y+h, false);
-        g.setGradientFill (rock); g.fillPath (slab);
-        ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cardW, h }, .92f);
-        g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
-        g.setColour (parchment.withAlpha (.12f));
-        for (int k=0; k<19; ++k)
+        for (int i=0; i<9; ++i)
         {
-            const float gx=x+cardW*(.18f+((k*17)%61)/100.0f);
-            const float gy=y+h*(.18f+((k*23)%65)/100.0f);
-            g.drawLine (gx,gy,gx+3+(k%5),gy+1+(k%4),.7f);
+            const float x = easyMode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
+            const float y = easyMode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
+            const float cardW = easyMode ? easyCell : cell;
+            const float h = easyMode ? H*.16f : (i<4 ? H*.155f : H*.215f);
+            // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
+            juce::Path slab;
+            slab.startNewSubPath (x+cardW*.5f, y);
+            slab.lineTo (x+cardW*.91f, y+h*.15f);
+            slab.lineTo (x+cardW*.89f, y+h*.88f);
+            slab.quadraticTo (x+cardW*.88f, y+h, x+cardW*.72f, y+h);
+            slab.lineTo (x+cardW*.28f, y+h);
+            slab.quadraticTo (x+cardW*.12f, y+h, x+cardW*.11f, y+h*.88f);
+            slab.lineTo (x+cardW*.09f, y+h*.15f);
+            slab.closeSubPath();
+            g.setColour (juce::Colour (0xff010201)); g.fillPath (slab, juce::AffineTransform::translation (2,5));
+            juce::ColourGradient rock (juce::Colour (0xff55482c), x, y,
+                                       juce::Colour (0xff100f0a), x+cardW, y+h, false);
+            g.setGradientFill (rock); g.fillPath (slab);
+            ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cardW, h }, .92f);
+            g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
+            g.setColour (parchment.withAlpha (.12f));
+            for (int k=0; k<19; ++k)
+            {
+                const float gx=x+cardW*(.18f+((k*17)%61)/100.0f);
+                const float gy=y+h*(.18f+((k*23)%65)/100.0f);
+                g.drawLine (gx,gy,gx+3+(k%5),gy+1+(k%4),.7f);
+            }
+            g.setColour (yellowDim.withAlpha (.8f));
+            g.drawLine (x+cardW*.5f,y+h*.09f,x+cardW*.5f,y+h*.28f,1.4f);
+            g.drawLine (x+cardW*.39f,y+h*.16f,x+cardW*.61f,y+h*.16f,1.4f);
+            // Hairline fractures emerge from the weathered outer shoulders.
+            if (i==0 || i==3 || i==5 || i==8)
+            {
+                drawStoneCrack (g, x+cardW*.17f, y+h*.30f, h*.36f, i==3 || i==8);
+                drawStoneCrack (g, x+cardW*.83f, y+h*.52f, h*.24f, i==0 || i==5);
+            }
         }
-        g.setColour (yellowDim.withAlpha (.8f));
-        g.drawLine (x+cardW*.5f,y+h*.09f,x+cardW*.5f,y+h*.28f,1.4f);
-        g.drawLine (x+cardW*.39f,y+h*.16f,x+cardW*.61f,y+h*.16f,1.4f);
-        // Hairline fractures emerge from the weathered outer shoulders.
-        if (i==0 || i==3 || i==5 || i==8)
-        {
-            drawStoneCrack (g, x+cardW*.17f, y+h*.30f, h*.36f, i==3 || i==8);
-            drawStoneCrack (g, x+cardW*.83f, y+h*.52f, h*.24f, i==0 || i==5);
-        }
+    
     }
 
     // Footer ornament and animated output readout.
@@ -2287,19 +2326,28 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
 void ZaagForgeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 {
-    if (! transitionActive || transitionItems.empty())
+    if (!transitionActive)
         return;
 
-    // Old controls leave in the opposite direction to the incoming controls.
-    // Drawing only their individual snapshots prevents the background from
-    // being duplicated, ghosted or dragged along with the animation.
     const float eased = transitionProgress * transitionProgress
                       * (3.0f - 2.0f * transitionProgress);
-    const float x = -transitionOffset * eased;
-    g.setOpacity (1.0f - eased);
+    const float remaining = 1.0f - eased;
+
+    // Old complete modules travel out; destination modules travel in from the
+    // opposite edge. Their custom-painted stone and display graphics are part
+    // of the same tile as their JUCE controls.
+    g.setOpacity (remaining);
+    const float outgoingX = -transitionOffset * eased;
     for (const auto& item : transitionItems)
         g.drawImageAt (item.image,
-                       item.bounds.getX() + (int) std::round (x),
+                       item.bounds.getX() + (int) std::round (outgoingX),
+                       item.bounds.getY());
+
+    g.setOpacity (eased);
+    const float incomingX = transitionOffset * remaining;
+    for (const auto& item : incomingTransitionItems)
+        g.drawImageAt (item.image,
+                       item.bounds.getX() + (int) std::round (incomingX),
                        item.bounds.getY());
     g.setOpacity (1.0f);
 }

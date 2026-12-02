@@ -57,6 +57,7 @@ private:
         juce::Rectangle<int> bounds;
     };
     std::vector<TransitionItem> transitionItems;
+    std::vector<TransitionItem> incomingTransitionItems;
     float transitionProgress = 1.0f;
     float transitionOffset = 0.0f;
     bool transitionActive = false;
