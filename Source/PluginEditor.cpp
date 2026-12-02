@@ -1,26 +1,30 @@
 #include "PluginEditor.h"
-#include <fstream>
-#include <cstdlib>
+#include <cmath>
 
 namespace
 {
 const juce::Colour ink       (0xff080a05);
 const juce::Colour panel     (0xff14180b);
 const juce::Colour panelHi   (0xff202711);
-const juce::Colour acid      (0xffc8ff00);
+const juce::Colour acid      (0xffd5ff00);
 const juce::Colour acidDim   (0xff789900);
 const juce::Colour paper     (0xffe7f5bd);
-
-void writeEditorDiagnostic (const juce::String& message)
-{
-    if (const auto* path = std::getenv ("ZAAG_DIAG_PATH"))
-    {
-        std::ofstream log (path, std::ios::out | std::ios::app);
-        if (log.is_open())
-            log << message.toStdString() << std::endl;
-    }
-}
-
+const std::array<const char*, 9> moduleNames {
+    "KICK GENERATOR", "PITCH ENVELOPE", "DISTORTION",
+    "ZAAG ENGINE", "FORMANT", "NOISE GENERATOR",
+    "TRANSIENT DESIGNER", "EQ", "COMPRESSOR"
+};
+const std::array<const char*, 9> moduleNotes {
+    "Core oscillator and kick body",
+    "Pitch drop contour",
+    "Drive and wavefold shaping",
+    "Modulated tearing tail",
+    "Tone shaping foundation",
+    "Sub-frequency generator",
+    "Punch and attack shaping",
+    "Tone / spectral balance",
+    "Master output level"
+};
 class GraveyardLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
@@ -33,17 +37,19 @@ public:
         setColour (juce::ComboBox::textColourId, acid);
         setColour (juce::ComboBox::outlineColourId, acidDim);
         setColour (juce::ComboBox::arrowColourId, acid);
+        setColour (juce::TextButton::buttonColourId, panelHi);
+        setColour (juce::TextButton::buttonOnColourId, acidDim);
+        setColour (juce::TextButton::textColourOffId, acid);
+        setColour (juce::TextButton::textColourOnId, ink);
+        setColour (juce::GroupComponent::outlineColourId, acidDim);
+        setColour (juce::GroupComponent::textColourId, acid);
     }
-
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPos, float, float, juce::Slider&) override
     {
-        const float cx = x + width * 0.5f;
-        const float cy = y + height * 0.49f;
+        const float cx = x + width * 0.5f, cy = y + height * 0.49f;
         const float r = juce::jmin (width * 0.34f, height * 0.39f);
         const float top = cy - r * 0.92f;
-
-        // A pointed, old-fashioned gravestone silhouette.
         juce::Path stone;
         stone.startNewSubPath (cx, top);
         stone.lineTo (cx + r * 0.70f, top + r * 0.42f);
@@ -53,47 +59,24 @@ public:
         stone.quadraticTo (cx - r * 0.70f, cy + r * 0.91f, cx - r * 0.70f, cy + r * 0.72f);
         stone.lineTo (cx - r * 0.70f, top + r * 0.42f);
         stone.closeSubPath();
-
-        g.setColour (juce::Colour (0xff050703));
+        g.setColour (juce::Colour (0xff030402));
         g.fillPath (stone, juce::AffineTransform::translation (0.0f, 3.0f));
         g.setColour (acid);
-        g.strokePath (stone, juce::PathStrokeType (2.0f));
-
+        g.fillPath (stone);
+        g.setColour (juce::Colour (0xff18200a));
         juce::Path inset;
-        inset.startNewSubPath (cx, top + r * 0.22f);
-        inset.lineTo (cx + r * 0.48f, top + r * 0.52f);
-        inset.lineTo (cx + r * 0.48f, cy + r * 0.66f);
-        inset.lineTo (cx - r * 0.48f, cy + r * 0.66f);
-        inset.lineTo (cx - r * 0.48f, top + r * 0.52f);
-        inset.closeSubPath();
-        g.setColour (panelHi);
+        inset.addRoundedRectangle (cx - r * 0.43f, cy - r * 0.05f, r * 0.86f, r * 0.76f, 3.0f);
         g.fillPath (inset);
         g.setColour (acidDim);
-        g.strokePath (inset, juce::PathStrokeType (1.0f));
-
-        // Engraved radial scale and a bright pointer.
-        const float start = juce::MathConstants<float>::pi * 1.18f;
-        const float end = juce::MathConstants<float>::pi * 2.82f;
-        const float angle = start + sliderPos * (end - start);
-        const float markerR = r * 0.56f;
-        g.setColour (acidDim);
-        for (int i = 0; i <= 10; ++i)
-        {
-            const float a = start + (end - start) * (float) i / 10.0f;
-            const float inner = r * 0.78f;
-            const float outer = r * 0.88f;
-            g.drawLine (cx + std::cos (a) * inner, cy + std::sin (a) * inner,
-                        cx + std::cos (a) * outer, cy + std::sin (a) * outer, 1.2f);
-        }
+        g.strokePath (stone, juce::PathStrokeType (1.6f));
+        const float angle = juce::MathConstants<float>::pi * (1.18f + sliderPos * 1.64f);
         g.setColour (acid);
-        g.drawLine (cx, cy + r * 0.18f,
-                    cx + std::cos (angle - juce::MathConstants<float>::halfPi) * markerR,
-                    cy + std::sin (angle - juce::MathConstants<float>::halfPi) * markerR, 3.0f);
-        g.fillEllipse (cx - 3.0f, cy + r * 0.12f, 6.0f, 6.0f);
-
-        g.setColour (juce::Colour (0x667b9900));
-        g.drawFittedText ("RIP", (int) (cx - r * 0.34f), (int) (cy + r * 0.38f),
-                          (int) (r * 0.68f), 13, juce::Justification::centred, 1);
+        g.drawLine (cx, cy + r * 0.15f, cx + std::cos (angle) * r * 0.52f,
+                    cy + std::sin (angle) * r * 0.52f, 3.0f);
+        g.setColour (paper.withAlpha (0.45f));
+        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.drawFittedText ("RIP", (int) (cx-r*.25f), (int) (cy+r*.40f), (int)(r*.5f), 12,
+                          juce::Justification::centred, 1);
     }
 };
 }
@@ -101,37 +84,31 @@ public:
 ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
-    writeEditorDiagnostic ("Editor constructor: entered");
     lookAndFeel = std::make_unique<GraveyardLookAndFeel>();
     setLookAndFeel (lookAndFeel.get());
 
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
-    title.setFont (juce::Font (juce::FontOptions ("Old English Text MT", 34.0f,
+    title.setFont (juce::Font (juce::FontOptions ("Old English Text MT", 42.0f,
                                                    juce::Font::bold | juce::Font::italic)));
     title.setColour (juce::Label::textColourId, acid);
     addAndMakeVisible (title);
-
-    subtitle.setText ("DUAL OSCILLATOR  /  FM SYNTH  /  SIX FEET UNDER", juce::dontSendNotification);
-    subtitle.setFont (juce::Font (juce::FontOptions ("Arial", 10.5f, juce::Font::bold)));
+    subtitle.setText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", juce::dontSendNotification);
+    subtitle.setFont (juce::Font (juce::FontOptions ("Arial", 12.0f, juce::Font::bold)));
     subtitle.setColour (juce::Label::textColourId, paper);
     addAndMakeVisible (subtitle);
-
     footer.setText ("MIDI IN  •  NOTE-TRIGGERED  •  BUILT TO HIT FROM BEYOND", juce::dontSendNotification);
-    footer.setFont (juce::Font (juce::FontOptions ("Arial", 9.5f, juce::Font::bold)));
+    footer.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
     footer.setColour (juce::Label::textColourId, acidDim);
     addAndMakeVisible (footer);
 
     const std::array<const char*, 15> ids {
-        "pitch", "drop", "punch", "decay", "tail",
-        "grit", "fold", "sub", "tone", "output",
+        "pitch", "drop", "punch", "decay", "tail", "grit", "fold", "sub", "tone", "output",
         "osc1_wave", "osc2_wave", "osc2_tune", "osc2_level", "fm_amount"
     };
     const std::array<const char*, 15> names {
-        "PITCH", "PITCH DROP", "PUNCH", "DECAY", "TAIL",
-        "GRIT", "FOLD", "SUB", "TONE", "OUTPUT",
-        "OSC 1 WAVE", "OSC 2 WAVE", "OSC 2 TUNE", "OSC 2 LEVEL", "FM AMOUNT"
+        "PITCH", "PITCH DROP", "PUNCH", "DECAY", "TAIL", "DRIVE", "FOLD", "SUB",
+        "TONE", "MASTER", "OSC 1 WAVE", "OSC 2 WAVE", "OSC 2 TUNE", "OSC 2 LEVEL", "FM AMOUNT"
     };
-
     for (size_t i = 0; i < controls.size(); ++i)
     {
         controls[i] = std::make_unique<Control>();
@@ -141,91 +118,207 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         c.label.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
         c.label.setColour (juce::Label::textColourId, paper);
         addAndMakeVisible (c.label);
-
         c.isChoice = (i == 10 || i == 11);
+        c.advanced = (i >= 10);
         if (c.isChoice)
         {
-            c.choice.addItem ("SINE", 1);
-            c.choice.addItem ("SAW", 2);
-            c.choice.addItem ("SQUARE", 3);
-            c.choice.addItem ("TRIANGLE", 4);
+            c.choice.addItem ("SINE", 1); c.choice.addItem ("SAW", 2);
+            c.choice.addItem ("SQUARE", 3); c.choice.addItem ("TRIANGLE", 4);
             addAndMakeVisible (c.choice);
-            c.choiceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.parameters, ids[i], c.choice);
+            c.choiceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
+                (processor.parameters, ids[i], c.choice);
         }
         else
         {
             c.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 76, 18);
+            c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
             addAndMakeVisible (c.slider);
-            c.sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.parameters, ids[i], c.slider);
+            c.sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>
+                (processor.parameters, ids[i], c.slider);
         }
     }
 
-    setSize (900, 590);
-    writeEditorDiagnostic ("Editor constructor: finished");
+    for (size_t i = 0; i < modules.size(); ++i)
+    {
+        modules[i].setText (moduleNames[i]);
+        addAndMakeVisible (modules[i]);
+        moduleNotes[i].setText (moduleNotes[i].getText(), juce::dontSendNotification);
+        moduleNotes[i].setText (::moduleNotes[i], juce::dontSendNotification);
+        moduleNotes[i].setJustificationType (juce::Justification::centred);
+        moduleNotes[i].setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
+        moduleNotes[i].setColour (juce::Label::textColourId, acidDim);
+        addAndMakeVisible (moduleNotes[i]);
+    }
+    easyButton.setClickingTogglesState (false);
+    proButton.setClickingTogglesState (false);
+    easyButton.onClick = [this] { setEasyMode (true); };
+    proButton.onClick = [this] { setEasyMode (false); };
+    randomButton.onClick = [this] { randomizeParameters(); };
+    resetButton.onClick = [this] { resetParameters(); };
+    addAndMakeVisible (easyButton); addAndMakeVisible (proButton);
+    addAndMakeVisible (randomButton); addAndMakeVisible (resetButton);
+    setSize (1260, 900);
+    setEasyMode (true);
+    startTimerHz (24);
 }
 
 ZaagForgeAudioProcessorEditor::~ZaagForgeAudioProcessorEditor()
 {
+    stopTimer();
     setLookAndFeel (nullptr);
+}
+
+void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
+{
+    easyMode = easy;
+    easyButton.setToggleState (easy, juce::dontSendNotification);
+    proButton.setToggleState (!easy, juce::dontSendNotification);
+    for (auto& c : controls)
+    {
+        const bool visible = !easy || !c->advanced;
+        c->label.setVisible (visible);
+        c->slider.setVisible (visible && !c->isChoice);
+        c->choice.setVisible (visible && c->isChoice);
+    }
+    resized();
+}
+
+void ZaagForgeAudioProcessorEditor::randomizeParameters()
+{
+    juce::Random rng;
+    for (auto* parameter : processor.parameters.processor.getParameters())
+    {
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter))
+        {
+            const float value = rng.nextFloat();
+            ranged->setValueNotifyingHost (value);
+        }
+    }
+}
+
+void ZaagForgeAudioProcessorEditor::resetParameters()
+{
+    for (auto* parameter : processor.parameters.processor.getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter))
+            ranged->setValueNotifyingHost (ranged->getDefaultValue());
+}
+
+void ZaagForgeAudioProcessorEditor::timerCallback()
+{
+    ++animationFrame;
+    repaint();
 }
 
 void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (ink);
-
-    // Distressed yellow-black cemetery poster treatment.
     g.setColour (panel);
-    g.fillRoundedRectangle (16.0f, 16.0f, 868.0f, 558.0f, 5.0f);
+    g.fillRoundedRectangle (12.0f, 12.0f, (float) getWidth()-24.0f, (float) getHeight()-24.0f, 8.0f);
     g.setColour (acid);
-    g.drawRect (16.0f, 16.0f, 868.0f, 558.0f, 2.0f);
-    g.drawRect (23.0f, 23.0f, 854.0f, 544.0f, 1.0f);
+    g.drawRoundedRectangle (12.0f, 12.0f, (float) getWidth()-24.0f, (float) getHeight()-24.0f, 8.0f, 2.0f);
+    g.setColour (acidDim);
+    g.drawLine (28.0f, 126.0f, (float)getWidth()-28.0f, 126.0f, 1.2f);
 
-    g.setColour (acid);
-    g.drawLine (34.0f, 91.0f, 866.0f, 91.0f, 1.5f);
-    g.drawLine (34.0f, 535.0f, 866.0f, 535.0f, 1.0f);
-
-    // Small cemetery skyline silhouettes in the header and footer.
-    for (int i = 0; i < 8; ++i)
+    // Cemetery skyline and a stylised reaper silhouette; the head gently rocks while the UI is active.
+    for (int i=0; i<25; ++i)
     {
-        const float bx = 620.0f + (float) i * 30.0f;
-        const float by = 42.0f + (float) ((i % 3) * 5);
-        juce::Path grave;
-        grave.startNewSubPath (bx, by + 15.0f);
-        grave.lineTo (bx + 9.0f, by + 6.0f);
-        grave.lineTo (bx + 18.0f, by + 15.0f);
-        grave.lineTo (bx + 18.0f, by + 34.0f);
-        grave.lineTo (bx, by + 34.0f);
-        grave.closeSubPath();
-        g.setColour (i % 2 == 0 ? juce::Colour (0xff27320d) : juce::Colour (0xff1d260a));
-        g.fillPath (grave);
-        g.setColour (acidDim);
-        g.strokePath (grave, juce::PathStrokeType (0.8f));
+        const float x = 500.0f + (float)i * 30.0f;
+        const float y = 24.0f + (float)((i%4)*7);
+        g.setColour (juce::Colour (0xff1c260b));
+        g.fillRoundedRectangle (x, y+35.0f, 18.0f, 55.0f, 7.0f);
+        g.fillEllipse (x+1.0f, y+26.0f, 16.0f, 18.0f);
     }
+    const float sway = std::sin ((float)animationFrame * 0.045f) * 5.0f;
+    g.setColour (juce::Colour (0xff050603));
+    g.fillEllipse (getWidth()-250.0f+sway, 22.0f, 145.0f, 92.0f);
+    juce::Path hat;
+    hat.addTriangle (getWidth()-285.0f+sway, 55.0f, getWidth()-178.0f+sway, 55.0f,
+                     getWidth()-230.0f+sway, 3.0f);
+    g.fillPath (hat);
+    g.setColour (acidDim);
+    g.drawEllipse (getWidth()-250.0f+sway, 22.0f, 145.0f, 92.0f, 1.5f);
 
+    // Live-looking waveform and spectrum panels, animated as a visual guide.
+    auto drawDisplay = [&g] (juce::Rectangle<float> area, bool spectrum, int frame)
+    {
+        g.setColour (ink); g.fillRoundedRectangle (area, 5.0f);
+        g.setColour (acidDim); g.drawRoundedRectangle (area, 5.0f, 1.0f);
+        g.setColour (acid.withAlpha (0.18f));
+        for (int i=1;i<8;++i) g.drawVerticalLine ((int)(area.getX()+area.getWidth()*i/8), area.getY(), area.getBottom());
+        for (int i=1;i<4;++i) g.drawHorizontalLine ((int)(area.getY()+area.getHeight()*i/4), area.getX(), area.getRight());
+        g.setColour (acid);
+        if (spectrum)
+        {
+            const int bars=48;
+            for(int i=0;i<bars;++i)
+            {
+                const float v=(0.12f+0.78f*std::exp(-i/13.0f))*(0.55f+0.45f*std::abs(std::sin(i*1.71f+frame*0.035f)));
+                const float bw=area.getWidth()/bars*0.62f;
+                g.fillRect(area.getX()+i*area.getWidth()/bars, area.getBottom()-v*area.getHeight()*0.78f,bw,v*area.getHeight()*0.78f);
+            }
+        }
+        else
+        {
+            juce::Path wave;
+            for(int i=0;i<=240;++i)
+            {
+                const float x=area.getX()+area.getWidth()*i/240.0f;
+                const float t=i/240.0f;
+                const float y=area.getCentreY()-std::sin(t*54.0f+frame*0.06f)*std::exp(-t*4.0f)*area.getHeight()*0.38f;
+                if(i==0) wave.startNewSubPath(x,y); else wave.lineTo(x,y);
+            }
+            g.strokePath(wave,juce::PathStrokeType(2.0f));
+        }
+    };
+    drawDisplay ({28.0f, 140.0f, 470.0f, 104.0f}, false, animationFrame);
+    drawDisplay ({510.0f, 140.0f, 470.0f, 104.0f}, true, animationFrame);
+    g.setColour (acid); g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+    g.drawText ("WAVEFORM", 38, 143, 120, 18, juce::Justification::left);
+    g.drawText ("SPECTRUM", 520, 143, 120, 18, juce::Justification::left);
+    g.drawText ("MASTER OUTPUT", getWidth()-250, 143, 220, 20, juce::Justification::centred);
+    g.setColour (acidDim);
+    g.drawRoundedRectangle ((float)getWidth()-250.0f, 165.0f, 220.0f, 76.0f, 5.0f, 1.0f);
     g.setColour (acid);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 17.0f, juce::Font::bold)));
-    g.drawFittedText ("IV", 820, 45, 38, 30, juce::Justification::centred, 1);
+    g.setFont (juce::Font (juce::FontOptions ("Arial", 23.0f, juce::Font::bold)));
+    g.drawFittedText (processor.parameters.getRawParameterValue ("output")->load(), (int)getWidth()-240, 178, 200, 40, juce::Justification::centred, 1);
+    g.setColour (acidDim);
+    g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f)));
+    g.drawText ("OUTPUT LEVEL / dB", getWidth()-240, 216, 200, 16, juce::Justification::centred);
 }
 
 void ZaagForgeAudioProcessorEditor::resized()
 {
-    title.setBounds (36, 25, 480, 43);
-    subtitle.setBounds (39, 66, 500, 17);
-    footer.setBounds (36, 544, 700, 18);
-
-    const int left = 32, top = 99, cellW = 166, rowStep = 143;
-    for (size_t i = 0; i < controls.size(); ++i)
+    title.setBounds (30, 20, 480, 58);
+    subtitle.setBounds (34, 80, 600, 22);
+    easyButton.setBounds (getWidth()-260, 32, 105, 30);
+    proButton.setBounds (getWidth()-148, 32, 105, 30);
+    const int margin=28, gap=12, top=258;
+    const int panelW=(getWidth()-margin*2-gap*2)/3;
+    const int panelH=174;
+    for(size_t i=0;i<modules.size();++i)
     {
-        const int row = (int) i / 5;
-        const int col = (int) i % 5;
-        const int x = left + col * cellW;
-        const int y = top + row * rowStep;
-        auto& c = *controls[i];
-        c.label.setBounds (x, y, cellW, 18);
-        if (c.isChoice)
-            c.choice.setBounds (x + 18, y + 43, cellW - 36, 29);
-        else
-            c.slider.setBounds (x + 10, y + 17, cellW - 20, 116);
+        const int row=(int)i/3, col=(int)i%3;
+        const int x=margin+col*(panelW+gap), y=top+row*(panelH+gap);
+        modules[i].setBounds(x,y,panelW,panelH);
+        moduleNotes[i].setBounds(x+12,y+panelH-27,panelW-24,18);
     }
+    // Group the existing live DSP controls into the appropriate construction stages.
+    const std::array<int,15> moduleFor {0,1,6,0,3,2,2,5,7,8,0,3,3,5,3};
+    std::array<int,9> counts {};
+    for(size_t i=0;i<controls.size();++i)
+    {
+        const int m=moduleFor[i], row=m/3, col=m%3;
+        const int x=margin+col*(panelW+gap), y=top+row*(panelH+gap);
+        const int local=counts[m]++;
+        auto& c=*controls[i];
+        const int cols=3, cellW=(panelW-24)/cols;
+        const int cx=x+12+(local%cols)*cellW;
+        const int cy=y+27+(local/cols)*76;
+        c.label.setBounds(cx,cy,cellW,16);
+        if(c.isChoice) c.choice.setBounds(cx+3,cy+18,cellW-6,25);
+        else c.slider.setBounds(cx+2,cy+12,cellW-4,62);
+    }
+    randomButton.setBounds(28,getHeight()-62,145,34);
+    resetButton.setBounds(184,getHeight()-62,145,34);
+    footer.setBounds(350,getHeight()-58,650,22);
 }
