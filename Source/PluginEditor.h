@@ -16,6 +16,7 @@ private:
     void randomizeParameters();
     void resetParameters();
     void setEasyMode (bool easy);
+    void paintStartup (juce::Graphics&, float width, float height);
 
     ZaagForgeAudioProcessor& processor;
     std::unique_ptr<juce::LookAndFeel> lookAndFeel;
@@ -34,6 +35,7 @@ private:
     std::array<juce::Label, 9> moduleNotes;
     juce::Label title, subtitle, footer;
     juce::TextButton easyButton { "EASY" }, proButton { "PRO" };
+    juce::TextButton aboutButton { "" }, aboutCloseButton { "CLOSE" };
     juce::TextButton randomButton { "RANDOM" }, resetButton { "RESET" };
     juce::ToggleButton multibandToggle { "MB SAT" };
     std::array<juce::Label, 4> satBandLabels;
@@ -44,6 +46,9 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 4> satTypeAttachments;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> satEnableAttachment;
     bool easyMode = true;
+    bool startupComplete = false;
+    bool aboutOpen = false;
+    int startupFrame = 0;
     int animationFrame = 0;
     float smoothedOutput = 0.0f;
 

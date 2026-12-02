@@ -155,7 +155,8 @@ void drawStoneCrack (juce::Graphics& g, float x, float y, float scale, bool mirr
 }
 
 
-void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float nod)
+void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float nod,
+                     float shovelAngle = 0.0f)
 {
     const auto black = juce::Colour (0xff030403);
     const auto cloth = juce::Colour (0xff11120f);
@@ -168,6 +169,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     juce::Path shaft;
     shaft.startNewSubPath (cx+s*49, groundY-s*4);
     shaft.lineTo (cx+s*83, groundY-s*158);
+    shaft.applyTransform (juce::AffineTransform::rotation (shovelAngle, cx+s*50, groundY-s*100));
     g.setColour (black);
     g.strokePath (shaft, juce::PathStrokeType (s*7.0f, juce::PathStrokeType::curved,
                                                juce::PathStrokeType::rounded));
@@ -184,6 +186,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     blade.quadraticTo (cx+s*112, groundY-s*126, cx+s*103, groundY-s*123);
     blade.lineTo (cx+s*79, groundY-s*129);
     blade.closeSubPath();
+    blade.applyTransform (juce::AffineTransform::rotation (shovelAngle, cx+s*50, groundY-s*100));
     juce::ColourGradient iron (steelHi, cx+s*78, groundY-s*164,
                                juce::Colour (0xff282923), cx+s*108, groundY-s*126, false);
     g.setGradientFill (iron); g.fillPath (blade);
@@ -1087,6 +1090,18 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     resetButton.onClick = [this] { resetParameters(); };
     addAndMakeVisible (easyButton); addAndMakeVisible (proButton);
     addAndMakeVisible (randomButton); addAndMakeVisible (resetButton);
+
+    // The wordmark itself is painted for the gothic typography; this invisible
+    // button provides a reliable mouse target in every VST3 host.
+    aboutButton.setTooltip ("About ZAAG LOOPA");
+    aboutButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+    aboutButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
+    aboutButton.setColour (juce::TextButton::textColourOffId, juce::Colours::transparentBlack);
+    aboutButton.setColour (juce::TextButton::textColourOnId, juce::Colours::transparentBlack);
+    aboutButton.onClick = [this] { aboutOpen = !aboutOpen; repaint(); };
+    aboutCloseButton.onClick = [this] { aboutOpen = false; repaint(); };
+    addAndMakeVisible (aboutButton);
+    addAndMakeVisible (aboutCloseButton);
     setSize (1800, 1020);
     setResizable (true, true);
     setResizeLimits (1400, 820, 2400, 1500);
@@ -1103,14 +1118,31 @@ ZaagForgeAudioProcessorEditor::~ZaagForgeAudioProcessorEditor()
 void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 {
     easyMode = easy;
+    const bool showUi = startupComplete;
     easyButton.setToggleState (easy, juce::dontSendNotification);
     proButton.setToggleState (!easy, juce::dontSendNotification);
+    easyButton.setVisible (showUi);
+    proButton.setVisible (showUi);
+    randomButton.setVisible (showUi && !easy);
+    resetButton.setVisible (showUi && !easy);
+    aboutButton.setVisible (showUi);
+    aboutCloseButton.setVisible (showUi && aboutOpen);
+    footer.setVisible (showUi);
     for (auto& c : controls)
     {
-        const bool visible = !easy || !c->advanced;
+        const bool visible = showUi && (!easy || !c->advanced);
         c->label.setVisible (visible);
         c->slider.setVisible (visible && !c->isChoice);
         c->choice.setVisible (visible && c->isChoice);
+    }
+    const bool satVisible = showUi && !easy
+        && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    multibandToggle.setVisible (showUi && !easy);
+    for (int band = 0; band < 4; ++band)
+    {
+        satBandLabels[(size_t) band].setVisible (satVisible);
+        satDriveSliders[(size_t) band].setVisible (satVisible);
+        satTypeBoxes[(size_t) band].setVisible (satVisible);
     }
     resized();
 }
@@ -1132,6 +1164,17 @@ void ZaagForgeAudioProcessorEditor::resetParameters()
 
 void ZaagForgeAudioProcessorEditor::timerCallback()
 {
+    if (!startupComplete)
+    {
+        ++startupFrame;
+        if (startupFrame >= 180)
+        {
+            startupComplete = true;
+            setEasyMode (easyMode);
+        }
+        repaint();
+        return;
+    }
     ++animationFrame;
     const float target = processor.parameters.getRawParameterValue ("output")->load();
     smoothedOutput += (target - smoothedOutput) * .12f;
@@ -1181,7 +1224,7 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         auto& smoothed = satBandLevels[(size_t) band];
         smoothed += (level - smoothed) * (level > smoothed ? 0.34f : 0.12f);
     }
-    const bool showSatControls = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    const bool showSatControls = !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     for (int band = 0; band < 4; ++band)
     {
         satBandLabels[(size_t) band].setVisible (showSatControls);
@@ -1191,9 +1234,106 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
     repaint();
 }
 
+void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, float H)
+{
+    g.fillAll (voidBlack);
+    juce::ColourGradient backdrop (juce::Colour (0xff282315), 0, 0,
+                                   juce::Colour (0xff030403), W, H, false);
+    g.setGradientFill (backdrop);
+    g.fillRect (0.0f, 0.0f, W, H);
+    g.setOpacity (.42f);
+    g.drawImage (ZaagTextures::iron(), juce::Rectangle<float> (0, 0, W, H));
+    g.setOpacity (1.0f);
+    juce::ColourGradient moonGlow (juce::Colour (0xffd3a846).withAlpha (.23f), W*.5f, H*.20f,
+                                   juce::Colour (0xff090a06).withAlpha (0.0f), W*.5f+260.0f, H*.58f, true);
+    g.setGradientFill (moonGlow);
+    g.fillEllipse (W*.5f-290.0f, H*.04f, 580.0f, 580.0f);
+
+    // Distant headstones, iron fence and drifting ground mist establish the scene.
+    for (int i=0; i<17; ++i)
+    {
+        const float x = W*.06f + (float)((i*173) % juce::jmax (1, (int)(W*.88f)));
+        const float h = H*(.055f + (float)((i*31)%50)/1000.0f);
+        drawGrave (g, x, H*.72f-h, 25.0f+(i%4)*5.0f, h, .28f);
+    }
+    g.setColour (juce::Colour (0xff020302).withAlpha (.9f));
+    g.drawLine (W*.04f, H*.76f, W*.96f, H*.76f, 4.0f);
+    for (int i=0; i<51; ++i)
+    {
+        const float x = W*.04f + i*(W*.92f/50.0f);
+        g.drawLine (x, H*.76f, x, H*.72f-(i%4)*3.0f, 1.7f);
+    }
+    for (int i=0; i<8; ++i)
+    {
+        const float x = std::fmod ((float)(i*251) + startupFrame*(.7f+i*.08f), W);
+        g.setColour (juce::Colour (0xffc8b17b).withAlpha (.035f));
+        g.fillEllipse (x, H*.68f+(i%3)*17.0f, W*.16f, 17.0f);
+    }
+
+    g.setColour (yellow.withAlpha (.13f));
+    g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (100.0f));
+    g.drawFittedText ("ZAAG LOOPA", 0, (int)(H*.075f), (int)W, 118,
+                      juce::Justification::centred, 1);
+    g.setColour (yellowHot);
+    g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (94.0f));
+    g.drawFittedText ("ZAAG LOOPA", 0, (int)(H*.065f), (int)W, 118,
+                      juce::Justification::centred, 1);
+    g.setColour (parchment.withAlpha (.78f));
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
+    g.drawText ("SIX FEET UNDER  //  MODULAR ZAAG KICK CONSTRUCTOR", 0,
+                (int)(H*.19f), (int)W, 22, juce::Justification::centred);
+
+    const float progress = juce::jlimit (0.0f, 1.0f, startupFrame / 105.0f);
+    const float strike = juce::jlimit (0.0f, 1.0f, (startupFrame-120.0f) / 34.0f);
+    const float shovelAngle = startupFrame < 120 ? -.58f
+        : juce::jmap (strike, -.58f, .10f);
+    const float nod = std::sin (startupFrame*.055f) * .025f;
+    drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, nod, shovelAngle);
+
+    // The blade strike throws a short-lived amber dust burst at the ground line.
+    if (startupFrame >= 150 && startupFrame <= 176)
+    {
+        const float impact = 1.0f - (startupFrame-150.0f)/26.0f;
+        const float cx = W*.5f + 1.45f*50.0f;
+        const float cy = H*.755f - 1.45f*100.0f;
+        for (int i=0; i<18; ++i)
+        {
+            const float a = juce::MathConstants<float>::twoPi * i / 18.0f;
+            const float radius = 9.0f + (1.0f-impact)*45.0f + (i%4)*4.0f;
+            g.setColour (yellowHot.withAlpha (.42f*impact));
+            g.fillEllipse (cx+std::cos(a)*radius-2.0f, cy+std::sin(a)*radius*.32f-2.0f, 4.0f, 4.0f);
+        }
+        g.setColour (yellow.withAlpha (.12f*impact));
+        g.fillEllipse (cx-62.0f, cy-7.0f, 124.0f, 14.0f);
+    }
+
+    const float barW = W*.54f, barH = 18.0f, barX = (W-barW)*.5f, barY = H*.865f;
+    g.setColour (juce::Colour (0xff020201)); g.fillRoundedRectangle (barX-5.0f, barY-5.0f, barW+10.0f, barH+10.0f, 5.0f);
+    g.setColour (yellowDim.withAlpha (.8f)); g.drawRoundedRectangle (barX-5.0f, barY-5.0f, barW+10.0f, barH+10.0f, 5.0f, 1.4f);
+    g.setColour (juce::Colour (0xff17150d)); g.fillRoundedRectangle (barX, barY, barW, barH, 3.0f);
+    juce::ColourGradient fill (yellowHot, barX, barY, juce::Colour (0xff9a5e0b), barX+barW, barY+barH, false);
+    g.setGradientFill (fill);
+    g.fillRoundedRectangle (barX+2.0f, barY+2.0f, (barW-4.0f)*progress, barH-4.0f, 2.0f);
+    g.setColour (parchment);
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
+    const int percent = (int) std::round (progress*100.0f);
+    const juce::String status = startupFrame < 105 ? "RAISING THE DEAD..."
+        : (startupFrame < 150 ? "PREPARING THE GRAVE..." : (startupFrame < 180 ? "THE KEEPER IS HERE" : "READY"));
+    g.drawText (status + "   " + juce::String (percent) + "%", 0,
+                (int)barY+28, (int)W, 22, juce::Justification::centred);
+    g.setColour (yellowDim.withAlpha (.65f));
+    g.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial")));
+    g.drawText ("LOOPA AUDIO  •  V2.0.0", 0, (int)H-28, (int)W, 14, juce::Justification::centred);
+}
+
 void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 {
     const float W = (float) getWidth(), H = (float) getHeight();
+    if (!startupComplete)
+    {
+        paintStartup (g, W, H);
+        return;
+    }
     g.fillAll (voidBlack);
 
     // Layered, distressed cemetery-metal backdrop.
@@ -1569,9 +1709,10 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawLine (W*.555f+15.0f, 117.0f, W*.555f+34.0f, 117.0f, 1.0f);
 
     // Two central oscilloscope windows, recessed into the metal console.
-    const float displayY = H*.385f;
-    const float displayH = H*.155f;
-    const float leftX = W*.045f, leftW = W*.405f;
+    const float displayY = easyMode ? H*.405f : H*.385f;
+    const float displayH = easyMode ? H*.235f : H*.155f;
+    const float leftX = easyMode ? W*.105f : W*.045f;
+    const float leftW = easyMode ? W*.79f : W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
     const bool satActive = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     auto drawDisplay = [&g, this, satActive] (juce::Rectangle<float> r, bool spectrum)
@@ -1738,10 +1879,12 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         }
     };
     drawDisplay ({leftX, displayY, leftW, displayH}, false);
-    drawDisplay ({rightX, displayY, rightW, displayH}, true);
+    if (!easyMode)
+        drawDisplay ({rightX, displayY, rightW, displayH}, true);
     g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
-    g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
+    if (!easyMode)
+        g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
 
     // Side-mounted vertical LED meters.
     for (int side=0; side<2; ++side)
@@ -1811,6 +1954,32 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (parchment); g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("ZAAG LOOPA  //  SIX FEET UNDER  //  MIDI TRIGGERED",
                 28, (int)H-20, (int)W-56, 13, juce::Justification::centred);
+
+    if (aboutOpen)
+    {
+        g.setColour (juce::Colours::black.withAlpha (.78f));
+        g.fillRect (getLocalBounds());
+        const juce::Rectangle<float> panel (W*.31f, H*.25f, W*.38f, H*.49f);
+        g.setColour (juce::Colour (0xff050503)); g.fillRoundedRectangle (panel.translated (4.0f, 6.0f), 9.0f);
+        juce::ColourGradient plaque (juce::Colour (0xff39301a), panel.getX(), panel.getY(),
+                                     juce::Colour (0xff0a0a07), panel.getRight(), panel.getBottom(), false);
+        g.setGradientFill (plaque); g.fillRoundedRectangle (panel, 9.0f);
+        g.setColour (yellowDim); g.drawRoundedRectangle (panel, 9.0f, 2.0f);
+        g.setColour (yellow.withAlpha (.55f)); g.drawRoundedRectangle (panel.reduced (7.0f), 6.0f, 1.0f);
+        drawSkullEmblem (g, W*.5f, panel.getY()+72.0f, 42.0f, .9f);
+        g.setColour (yellowHot); g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (43.0f));
+        g.drawText ("ZAAG LOOPA", (int)panel.getX()+12, (int)panel.getY()+112,
+                    (int)panel.getWidth()-24, 54, juce::Justification::centred);
+        g.setColour (parchment); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
+        g.drawText ("MODULAR ZAAG KICK CONSTRUCTOR", (int)panel.getX()+12, (int)panel.getY()+171,
+                    (int)panel.getWidth()-24, 20, juce::Justification::centred);
+        g.setColour (yellowDim); g.drawLine (panel.getX()+34.0f, panel.getY()+207.0f,
+                                             panel.getRight()-34.0f, panel.getY()+207.0f, 1.0f);
+        g.setColour (parchment.withAlpha (.92f)); g.setFont (juce::Font (juce::FontOptions (11.0f).withName ("Arial")));
+        const juce::String credits = "DESIGN & DEVELOPMENT\nLOOPA AUDIO\n\nAUDIO ENGINE / GUI\nZAAG LOOPA TEAM\n\nTYPEFACE\nPIRATA ONE  •  SIL OPEN FONT LICENSE\n\nBUILT FOR THE UNDERGROUND";
+        g.drawFittedText (credits, panel.reduced (25.0f).withTrimmedTop (218.0f).withTrimmedBottom (52.0f).toNearestInt(),
+                          juce::Justification::centred, 10, 1.12f);
+    }
 }
 
 void ZaagForgeAudioProcessorEditor::resized()
@@ -1866,8 +2035,9 @@ void ZaagForgeAudioProcessorEditor::resized()
     proButton.setBounds((int)W-250,22,72,30);
     randomButton.setBounds((int)W-170,22,78,30);
     resetButton.setBounds((int)W-84,22,62,30);
-    const float displayY = H*.385f, rightX = W*.475f, rightW = W*.405f;
-    const float displayH = H*.155f;
+    const float displayY = easyMode ? H*.405f : H*.385f;
+    const float rightX = W*.475f, rightW = W*.405f;
+    const float displayH = easyMode ? H*.235f : H*.155f;
     multibandToggle.setBounds ((int)(rightX+rightW-92.0f), (int)(displayY-23.0f), 90, 20);
     const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
     const std::array<float, 5> edges { 20.0f, 120.0f, 650.0f, 3200.0f,
@@ -1879,7 +2049,7 @@ void ZaagForgeAudioProcessorEditor::resized()
             (float) (std::log (bin) / std::log (511.0)));
         return rightX + fraction * rightW;
     };
-    const bool satActiveNow = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    const bool satActiveNow = !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     for (int band = 0; band < 4; ++band)
     {
         const float x0 = band == 0 ? rightX : hzToX (edges[(size_t) band]);
@@ -1893,12 +2063,20 @@ void ZaagForgeAudioProcessorEditor::resized()
         satTypeBoxes[(size_t) band].setVisible (satActiveNow);
     }
     title.setBounds(24,20,(int)(W*.46f),82);
+    aboutButton.setBounds (24, 20, (int)(W*.46f), 82);
+    aboutCloseButton.setBounds ((int)(W*.31f+W*.38f-94.0f), (int)(H*.25f+H*.49f-43.0f), 76, 25);
+    aboutCloseButton.setVisible (startupComplete && aboutOpen);
     subtitle.setBounds(40,106,(int)(W*.48f),24);
     footer.setBounds(28,(int)H-20,(int)W-56,13);
 
     // Hide legacy module containers; the reference has one continuous console.
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
-    multibandToggle.setVisible (true);
+    multibandToggle.setVisible (startupComplete && !easyMode);
+    aboutButton.setVisible (startupComplete);
+    easyButton.setVisible (startupComplete);
+    proButton.setVisible (startupComplete);
+    randomButton.setVisible (startupComplete && !easyMode);
+    resetButton.setVisible (startupComplete && !easyMode);
 }
 
