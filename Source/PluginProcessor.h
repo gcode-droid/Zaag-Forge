@@ -31,6 +31,9 @@ public:
     APVTS parameters;
     static APVTS::ParameterLayout createParameterLayout();
 
+    // Lock-free audio snapshot for the editor's oscilloscope and FFT display.
+    void copyVisualiserData (float* destination, int numSamples) const;
+
 private:
     double sr = 44100.0;
     double age = 99.0;
@@ -39,6 +42,9 @@ private:
     float currentNote = 36.0f;
     float lastOut = 0.0f;
     juce::Random random;
+    static constexpr int visualiserBufferSize = 2048;
+    std::array<std::atomic<float>, visualiserBufferSize> visualiserRing {};
+    std::atomic<uint64_t> visualiserWriteCount { 0 };
 
     float value (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
     float renderSample();
