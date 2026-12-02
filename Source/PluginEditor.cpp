@@ -1183,7 +1183,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
             if (i == 0)
             {
                 c.slider.setSliderStyle (juce::Slider::LinearVertical);
-                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, true, 104, 20);
+                c.slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
                 c.slider.setNumDecimalPlacesToDisplay (2);
                 c.slider.textFromValueFunction = [] (double value)
                 {
@@ -1204,8 +1204,9 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
             else
             {
                 c.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 62, 17);
+                c.slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             }
+            c.slider.setPopupDisplayEnabled (true, true, this);
             c.slider.setColour (juce::Slider::textBoxTextColourId, yellowHot);
             c.slider.setColour (juce::Slider::textBoxBackgroundColourId, voidBlack);
             c.slider.setColour (juce::Slider::textBoxOutlineColourId, yellowDim);
@@ -1324,7 +1325,7 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 
         const float margin = W*.035f, gap = W*.012f;
         const float cell = (W-2.0f*margin-8.0f*gap)/9.0f;
-        const float topY = H*.215f, bottomY = H*.575f;
+        const float topY = H*.190f, bottomY = H*.575f;
         const float easyCell = W*.235f, easyGap = W*.025f;
         const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
 
@@ -1333,7 +1334,7 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
             const float x = mode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
             const float y = mode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
             const float cardW = mode ? easyCell : cell;
-            const float cardH = mode ? H*.16f : (i<4 ? H*.155f : H*.215f);
+            const float cardH = mode ? H*.16f : (i<4 ? H*.145f : H*.215f);
             addTile ({ x-5.0f, y-5.0f, cardW+10.0f, cardH+28.0f });
         }
 
@@ -1540,15 +1541,14 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     g.setGradientFill (moonGlow);
     g.fillEllipse (W*.5f-290.0f, H*.04f, 580.0f, 580.0f);
 
-    // A real burial ground, not a picket silhouette: leaning headstones,
-    // a ruined family vault and a weather-eaten cross break the horizon.
-    for (int i=0; i<15; ++i)
-    {
-        const float x = W*.035f + (float)((i*197+41) % juce::jmax (1, (int)(W*.91f)));
-        const float h = H*(.045f + (float)((i*37)%57)/1000.0f);
-        const float w = 17.0f + (float)(i%4)*5.0f;
-        drawGrave (g, x, H*.755f-h, w, h, (i%2==0 ? -.16f : .23f));
-    }
+    // A handful of substantial, weather-eaten memorials form an irregular
+    // cemetery silhouette; broad stone masses replace the repetitive spikes.
+    const std::array<float, 6> graveX { W*.075f, W*.205f, W*.355f, W*.535f, W*.815f, W*.925f };
+    const std::array<float, 6> graveW { 34.0f, 27.0f, 42.0f, 31.0f, 39.0f, 29.0f };
+    const std::array<float, 6> graveH { H*.085f, H*.061f, H*.104f, H*.072f, H*.096f, H*.067f };
+    for (int i=0; i<6; ++i)
+        drawGrave (g, graveX[(size_t)i], H*.755f-graveH[(size_t)i],
+                   graveW[(size_t)i], graveH[(size_t)i], .72f);
     const float vaultX = W*.69f, vaultY = H*.755f;
     juce::Path vault;
     vault.startNewSubPath (vaultX-76.0f,vaultY);
@@ -1758,32 +1758,64 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setGradientFill (moon); g.fillEllipse (W*.64f, -48, 270, 270);
     g.setColour (juce::Colour (0xffd4b65a).withAlpha (.14f)); g.fillEllipse (W*.675f, -22, 205, 205);
 
-    // The header horizon is built from readable cemetery forms: uneven
-    // headstones, a chapel roofline and a distant broken angel monument.
-    for (int i = 0; i < 17; ++i)
+    // A monumental cemetery entrance gives the header a readable silhouette:
+    // two squat masonry piers, a broken pointed arch and a heavy sealed gate.
+    const float gateX = W*.405f, gateBase = headerBottom-4.0f;
+    juce::Path gateArch;
+    gateArch.startNewSubPath (gateX-116.0f,gateBase);
+    gateArch.lineTo (gateX-116.0f,gateBase-43.0f);
+    gateArch.quadraticTo (gateX-107.0f,gateBase-70.0f,gateX-72.0f,gateBase-78.0f);
+    gateArch.lineTo (gateX-18.0f,gateBase-113.0f);
+    gateArch.lineTo (gateX+8.0f,gateBase-96.0f);
+    gateArch.lineTo (gateX+62.0f,gateBase-80.0f);
+    gateArch.quadraticTo (gateX+111.0f,gateBase-65.0f,gateX+116.0f,gateBase-39.0f);
+    gateArch.lineTo (gateX+116.0f,gateBase);
+    gateArch.closeSubPath();
+    g.setColour (juce::Colour (0xff020302).withAlpha (.96f)); g.fillPath (gateArch);
+    g.setColour (juce::Colour (0xff8a7444).withAlpha (.24f));
+    g.strokePath (gateArch,juce::PathStrokeType (2.0f));
+    juce::Path gateOpening;
+    gateOpening.startNewSubPath (gateX-76.0f,gateBase);
+    gateOpening.lineTo (gateX-76.0f,gateBase-36.0f);
+    gateOpening.quadraticTo (gateX-70.0f,gateBase-65.0f,gateX,gateBase-82.0f);
+    gateOpening.quadraticTo (gateX+70.0f,gateBase-65.0f,gateX+76.0f,gateBase-36.0f);
+    gateOpening.lineTo (gateX+76.0f,gateBase);
+    gateOpening.closeSubPath();
+    g.setColour (juce::Colour (0xff010201)); g.fillPath (gateOpening);
+    g.setColour (juce::Colour (0xff9a814c).withAlpha (.18f));
+    g.strokePath (gateOpening,juce::PathStrokeType (1.2f));
+    // Only a few crossbars catch the light; no repeated vertical pickets.
+    for (int bar=0; bar<3; ++bar)
     {
-        const float x = W*.24f + (float)((i*137+29) % juce::jmax (1,(int)(W*.70f)));
-        const float gh = 22.0f + (float)((i*31)%39);
-        const float gw = 12.0f + (float)(i%4)*4.0f;
-        drawGrave (g, x, headerBottom-gh-3.0f, gw, gh, (i%2==0 ? -.18f : .16f));
+        const float by = gateBase-18.0f-bar*17.0f;
+        g.setColour (juce::Colour (0xff8d7442).withAlpha (.13f));
+        g.drawLine (gateX-61.0f,by,gateX+61.0f,by,1.0f);
     }
-    const float chapelX = W*.73f, chapelBase = headerBottom-3.0f;
-    juce::Path chapel;
-    chapel.startNewSubPath (chapelX-55.0f,chapelBase);
-    chapel.lineTo (chapelX-51.0f,chapelBase-38.0f);
-    chapel.lineTo (chapelX,chapelBase-67.0f);
-    chapel.lineTo (chapelX+52.0f,chapelBase-38.0f);
-    chapel.lineTo (chapelX+57.0f,chapelBase);
-    chapel.closeSubPath();
-    g.setColour (juce::Colour (0xff020302).withAlpha (.94f)); g.fillPath (chapel);
-    g.setColour (yellowDim.withAlpha (.20f)); g.strokePath (chapel,juce::PathStrokeType (1.2f));
-    g.setColour (juce::Colour (0xff010201));
-    g.fillRoundedRectangle (chapelX-14.0f,chapelBase-38.0f,28.0f,39.0f,13.0f);
-    g.setColour (yellowDim.withAlpha (.18f));
-    g.drawRoundedRectangle (chapelX-14.0f,chapelBase-38.0f,28.0f,39.0f,13.0f,1.0f);
-    g.setColour (juce::Colour (0xff010201));
-    g.drawLine (chapelX,chapelBase-69.0f,chapelX,chapelBase-91.0f,2.4f);
-    g.drawLine (chapelX-7.0f,chapelBase-83.0f,chapelX+7.0f,chapelBase-83.0f,2.4f);
+    for (int side=-1; side<=1; side+=2)
+    {
+        const float px=gateX+side*111.0f;
+        g.setColour (juce::Colour (0xff050604));
+        g.fillRoundedRectangle (px-13.0f,gateBase-54.0f,26.0f,54.0f,2.0f);
+        g.setColour (yellowDim.withAlpha (.26f));
+        g.drawRoundedRectangle (px-13.0f,gateBase-54.0f,26.0f,54.0f,2.0f,1.1f);
+        drawRivet (g,px,gateBase-46.0f,2.6f);
+    }
+    // Broad family tombs balance the arch; their silhouettes read as stone masses.
+    for (int side=0; side<2; ++side)
+    {
+        const float tx = side==0 ? W*.145f : W*.825f;
+        const float tw = side==0 ? 49.0f : 43.0f;
+        const float th = side==0 ? 53.0f : 46.0f;
+        drawGrave (g,tx,gateBase-th,tw,th,.84f);
+        g.setColour (juce::Colour (0xff090a07).withAlpha (.88f));
+        g.fillRoundedRectangle (tx-7.0f,gateBase+1.0f,tw+14.0f,5.0f,1.5f);
+        g.setColour (yellowDim.withAlpha (.18f));
+        g.drawLine (tx-5.0f,gateBase+1.0f,tx+tw+5.0f,gateBase+1.0f,1.0f);
+    }
+    // One broken cross is punctuation, not a repeated picket row.
+    g.setColour (juce::Colour (0xff050604).withAlpha (.86f));
+    g.fillRect (W*.925f-2.0f,gateBase-61.0f,4.0f,43.0f);
+    g.fillRect (W*.925f-11.0f,gateBase-48.0f,22.0f,4.0f);
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
     // A deeper cemetery mural continues behind the controls: distant stonework,
@@ -2020,34 +2052,48 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.strokePath (cloud,juce::PathStrokeType (1.0f));
     }
 
-    // Distant headstones use actual stone grain and chipped silhouettes.
-    for (int i=0; i<19; ++i)
-    {
-        const float x = W*.035f + (float)((i*173)%juce::jmax (1,(int)(W*.91f)));
-        const float h = 24.0f + (float)((i*31)%43);
-        const float w = 15.0f + (float)(i%5)*3.0f;
-        const float y = muralTop + 83.0f + (float)((i*19)%37);
-        drawGrave (g,x,y,w,h,.22f+(float)(i%4)*.035f);
-    }
+    // The middle distance is composed as clustered memorials, not a picket fence:
+    // broad headstones, one fallen sarcophagus and irregular layers of old stone.
+    const std::array<float, 5> memorialX { W*.075f, W*.235f, W*.575f, W*.765f, W*.925f };
+    const std::array<float, 5> memorialY { muralTop+111.0f, muralTop+91.0f, muralTop+119.0f,
+                                           muralTop+96.0f, muralTop+108.0f };
+    const std::array<float, 5> memorialW { 38.0f, 31.0f, 43.0f, 35.0f, 40.0f };
+    const std::array<float, 5> memorialH { 63.0f, 49.0f, 71.0f, 55.0f, 66.0f };
+    for (int i=0; i<5; ++i)
+        drawGrave (g,memorialX[(size_t)i],memorialY[(size_t)i],
+                   memorialW[(size_t)i],memorialH[(size_t)i],.42f+(i%2)*.08f);
 
-    // Foreground graves overlap the fog bank in irregular clusters; a few
-    // toppled slabs and iron crosses make the burial ground feel abandoned.
-    const float graveRow = muralBottom-12.0f;
-    for (int i=0;i<11;++i)
+    // A low, cracked sarcophagus lies half-sunk into the earth at the left edge.
+    juce::Path sarcophagus;
+    sarcophagus.startNewSubPath (W*.035f,muralBottom-23.0f);
+    sarcophagus.lineTo (W*.052f,muralBottom-40.0f);
+    sarcophagus.lineTo (W*.118f,muralBottom-40.0f);
+    sarcophagus.lineTo (W*.136f,muralBottom-23.0f);
+    sarcophagus.closeSubPath();
+    g.setColour (juce::Colour (0xff050604).withAlpha (.88f)); g.fillPath (sarcophagus);
+    g.setColour (yellowDim.withAlpha (.20f)); g.strokePath (sarcophagus,juce::PathStrokeType (1.0f));
+    drawStoneCrack (g,W*.082f,muralBottom-39.0f,19.0f,false);
+
+    // Foreground memorials are wider and lower, partly obscured by drifting earth fog.
+    for (int i=0; i<4; ++i)
     {
-        const float x=W*.035f+(float)((i*211+19)%juce::jmax(1,(int)(W*.91f)));
-        const float gh=25.0f+(float)((i*23)%29);
-        const float gw=13.0f+(float)(i%3)*4.0f;
-        drawGrave (g,x,graveRow-gh,gw,gh,(i%2==0 ? -.22f : .17f));
+        const float x=W*(.16f+i*.225f);
+        const float w=34.0f+(i%2)*8.0f;
+        const float h=48.0f+(i%3)*9.0f;
+        drawGrave (g,x,muralBottom-12.0f-h,w,h,.58f);
     }
-    for (int i=0;i<3;++i)
+    // A pair of toppled grave slabs breaks the horizon line without forming spikes.
+    for (int i=0;i<2;++i)
     {
-        const float x=W*(.19f+i*.31f);
+        const float x=W*(.48f+i*.29f);
         juce::Path fallen;
-        fallen.addRoundedRectangle (x,graveRow-8.0f,34.0f,7.0f,2.0f);
-        fallen.applyTransform (juce::AffineTransform::rotation (.10f*(i-1),x,graveRow));
-        g.setColour (juce::Colour (0xff050604).withAlpha (.86f)); g.fillPath (fallen);
-        g.setColour (yellowDim.withAlpha (.16f)); g.strokePath (fallen,juce::PathStrokeType (.8f));
+        fallen.startNewSubPath (x,muralBottom-13.0f);
+        fallen.lineTo (x+42.0f,muralBottom-18.0f);
+        fallen.lineTo (x+38.0f,muralBottom-27.0f);
+        fallen.lineTo (x-4.0f,muralBottom-22.0f);
+        fallen.closeSubPath();
+        g.setColour (juce::Colour (0xff050604).withAlpha (.88f)); g.fillPath (fallen);
+        g.setColour (yellowDim.withAlpha (.20f)); g.strokePath (fallen,juce::PathStrokeType (.9f));
     }
 
     // Low, broken fog banks are layered at different depths; the thin highlight
@@ -2409,7 +2455,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     // Drawing a second copy here caused the lower-row lettering to collide.
     const float margin = W*.035f, gap = W*.012f;
     const float cell = (W-2*margin-8*gap)/9.0f;
-    const float topY = H*.215f, bottomY = H*.575f;
+    const float topY = H*.190f, bottomY = H*.575f;
     const float easyCell = W*.235f, easyGap = W*.025f;
     const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
     if (!transitionActive)
@@ -2419,7 +2465,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
             const float x = easyMode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
             const float y = easyMode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
             const float cardW = easyMode ? easyCell : cell;
-            const float h = easyMode ? H*.16f : (i<4 ? H*.155f : H*.215f);
+            const float h = easyMode ? H*.16f : (i<4 ? H*.145f : H*.215f);
             // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
             juce::Path slab;
             slab.startNewSubPath (x+cardW*.5f, y);
@@ -2543,7 +2589,7 @@ void ZaagForgeAudioProcessorEditor::resized()
     const float W=(float)getWidth(), H=(float)getHeight();
     const float margin=W*.035f, gap=W*.012f;
     const float cell=(W-2*margin-8*gap)/9.0f;
-    const float topY=H*.215f, bottomY=H*.575f;
+    const float topY=H*.190f, bottomY=H*.575f;
     const float easyCell=W*.235f, easyGap=W*.025f;
     const float easyStartX=(W-(3.0f*easyCell+2.0f*easyGap))*.5f;
     const std::array<int,9> primary { 0,1,2,3,5,6,7,8,9 };
@@ -2555,7 +2601,7 @@ void ZaagForgeAudioProcessorEditor::resized()
         const float x=easyMode ? easyStartX+(slot%3)*(easyCell+easyGap) : margin+slot*(cell+gap);
         const float cardW=easyMode ? easyCell : cell;
         const float y=easyMode ? H*.185f+(slot/3)*H*.18f : (slot<4 ? topY : bottomY);
-        const float h=easyMode ? H*.16f : (slot<4 ? H*.155f : H*.215f);
+        const float h=easyMode ? H*.16f : (slot<4 ? H*.145f : H*.215f);
         const int knobW=(int)(cardW*.82f);
         // Reserve a clean caption lane below the rotary value readout.
         const int knobH=(int)(h*.66f);
