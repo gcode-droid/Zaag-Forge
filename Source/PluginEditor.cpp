@@ -156,7 +156,7 @@ void drawStoneCrack (juce::Graphics& g, float x, float y, float scale, bool mirr
 
 
 void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float nod,
-                     float shovelAngle = 0.0f)
+                     float shovelAngle = 0.0f, float bodyLean = 0.0f)
 {
     const auto black = juce::Colour (0xff030403);
     const auto cloth = juce::Colour (0xff11120f);
@@ -195,6 +195,11 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.drawLine (cx+s*82, groundY-s*155, cx+s*99, groundY-s*132, s*.9f);
     g.setColour (juce::Colour (0xff4c4a40));
     g.drawLine (cx+s*86, groundY-s*151, cx+s*103, groundY-s*136, s*.7f);
+
+    // The keeper throws his weight into the strike; the shovel remains hinged
+    // at the gripping hand while the torso and arms lunge forward.
+    g.saveState();
+    g.addTransform (juce::AffineTransform::rotation (bodyLean, cx, groundY-s*64.0f));
 
     // Heavy boots and a broad, weather-beaten coat.
     juce::Path boots;
@@ -569,6 +574,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     // Ragged coat hem and a faint ground shadow anchor the figure in the scene.
     g.setColour (juce::Colour (0xff020302).withAlpha (.75f));
     g.fillEllipse (cx-s*72, groundY-s*5, s*155, s*10);
+    g.restoreState();
 }
 
 void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alpha)
@@ -1094,9 +1100,9 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     // The title is custom-painted; a mouse hit-test opens its About plaque.
     aboutCloseButton.onClick = [this] { aboutOpen = false; setEasyMode (easyMode); repaint(); };
     addAndMakeVisible (aboutCloseButton);
-    setSize (1800, 1020);
+    setSize (1280, 800);
     setResizable (true, true);
-    setResizeLimits (1400, 820, 2400, 1500);
+    setResizeLimits (1120, 700, 1920, 1200);
     setEasyMode (true);
     startTimerHz (30);
 }
@@ -1285,28 +1291,55 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     g.drawText ("SIX FEET UNDER  //  MODULAR ZAAG KICK CONSTRUCTOR", 0,
                 (int)(H*.19f), (int)W, 22, juce::Justification::centred);
 
-    const float progress = juce::jlimit (0.0f, 1.0f, startupFrame / 105.0f);
-    const float strike = juce::jlimit (0.0f, 1.0f, (startupFrame-120.0f) / 34.0f);
-    const float shovelAngle = startupFrame < 120 ? -.58f
-        : juce::jmap (strike, -.58f, .10f);
-    const float nod = std::sin (startupFrame*.055f) * .025f;
-    drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, nod, shovelAngle);
+    const float progress = juce::jlimit (0.0f, 1.0f, startupFrame / 96.0f);
+    const float windUp = juce::jlimit (0.0f, 1.0f, (startupFrame-100.0f) / 12.0f);
+    const float slam = juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f) / 5.0f);
+    const float settle = juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f) / 22.0f);
+    const float slamEase = slam*slam*(3.0f-2.0f*slam);
+    const float shovelAngle = startupFrame < 100 ? -.82f
+        : (startupFrame < 117 ? juce::jmap (slamEase, -.82f, 1.02f)
+        : (startupFrame < 128 ? 1.02f : juce::jmap (settle, 1.02f, .43f)));
+    const float impactPulse = startupFrame >= 112 && startupFrame <= 130
+        ? std::sin (juce::MathConstants<float>::pi * juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f)/18.0f)) : 0.0f;
+    const float bodyLean = .16f * impactPulse + (startupFrame >= 117 && startupFrame < 124 ? -.035f : 0.0f);
+    const float headSnap = startupFrame >= 112 && startupFrame <= 126
+        ? .18f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f)/14.0f)) : 0.0f;
+    drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, headSnap, shovelAngle, bodyLean);
 
-    // The blade strike throws a short-lived amber dust burst at the ground line.
-    if (startupFrame >= 150 && startupFrame <= 176)
+    // Hard impact: a sharp ground flash, kicked-up soil and long directional debris.
+    if (startupFrame >= 116 && startupFrame <= 150)
     {
-        const float impact = 1.0f - (startupFrame-150.0f)/26.0f;
+        const float age = (startupFrame-116.0f) / 34.0f;
+        const float impact = 1.0f-age;
         const float cx = W*.5f + 1.45f*50.0f;
-        const float cy = H*.755f - 1.45f*100.0f;
-        for (int i=0; i<18; ++i)
+        const float cy = H*.755f - 1.45f*4.0f;
+        g.setColour (yellowHot.withAlpha (.24f*impact));
+        g.fillEllipse (cx-78.0f, cy-7.0f, 156.0f, 14.0f);
+        juce::Path splitSoil;
+        splitSoil.startNewSubPath (cx-5.0f, cy-2.0f);
+        splitSoil.lineTo (cx-19.0f, cy+7.0f); splitSoil.lineTo (cx-36.0f, cy+10.0f);
+        splitSoil.startNewSubPath (cx+2.0f, cy-1.0f);
+        splitSoil.lineTo (cx+16.0f, cy+8.0f); splitSoil.lineTo (cx+39.0f, cy+11.0f);
+        g.setColour (juce::Colour (0xff050402).withAlpha (.95f*impact));
+        g.strokePath (splitSoil, juce::PathStrokeType (2.2f));
+        for (int i=0; i<26; ++i)
         {
-            const float a = juce::MathConstants<float>::twoPi * i / 18.0f;
-            const float radius = 9.0f + (1.0f-impact)*45.0f + (i%4)*4.0f;
-            g.setColour (yellowHot.withAlpha (.42f*impact));
-            g.fillEllipse (cx+std::cos(a)*radius-2.0f, cy+std::sin(a)*radius*.32f-2.0f, 4.0f, 4.0f);
+            const float side = (i%2==0 ? -1.0f : 1.0f);
+            const float travel = 10.0f + age*(38.0f+(i%6)*8.0f);
+            const float rise = (float)((i*17)%19) - 9.0f;
+            const float px = cx + side*travel + (float)((i*13)%11-5);
+            const float py = cy - std::abs (rise)*(.8f+age*1.5f) + age*age*24.0f;
+            const float radius = (1.2f+(i%4)*.8f)*(1.0f-age*.55f);
+            g.setColour ((i%3==0 ? yellowHot : juce::Colour (0xff8d6428)).withAlpha (.78f*impact));
+            g.fillEllipse (px-radius, py-radius, radius*2.0f, radius*2.0f);
         }
-        g.setColour (yellow.withAlpha (.12f*impact));
-        g.fillEllipse (cx-62.0f, cy-7.0f, 124.0f, 14.0f);
+        for (int i=0; i<7; ++i)
+        {
+            const float spread = age*(22.0f+i*8.0f);
+            g.setColour (parchment.withAlpha (.30f*impact));
+            g.drawLine (cx+(i-3)*4.0f, cy-2.0f, cx+(i-3)*4.0f+(i-3)*spread*.35f,
+                        cy-7.0f-spread*.55f, 1.0f+(i%3)*.45f);
+        }
     }
 
     const float barW = W*.54f, barH = 18.0f, barX = (W-barW)*.5f, barY = H*.865f;
@@ -1319,8 +1352,8 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     g.setColour (parchment);
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
     const int percent = (int) std::round (progress*100.0f);
-    const juce::String status = startupFrame < 105 ? "RAISING THE DEAD..."
-        : (startupFrame < 150 ? "PREPARING THE GRAVE..." : (startupFrame < 180 ? "THE KEEPER IS HERE" : "READY"));
+    const juce::String status = startupFrame < 96 ? "RAISING THE DEAD..."
+        : (startupFrame < 112 ? "THE KEEPER TAKES AIM..." : (startupFrame < 128 ? "BACK TO THE EARTH!" : (startupFrame < 180 ? "THE GRAVE IS SEALED" : "READY")));
     g.drawText (status + "   " + juce::String (percent) + "%", 0,
                 (int)barY+28, (int)W, 22, juce::Justification::centred);
     g.setColour (yellowDim.withAlpha (.65f));
@@ -1711,8 +1744,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawLine (W*.555f+15.0f, 117.0f, W*.555f+34.0f, 117.0f, 1.0f);
 
     // Two central oscilloscope windows, recessed into the metal console.
-    const float displayY = easyMode ? H*.405f : H*.385f;
-    const float displayH = easyMode ? H*.145f : H*.155f;
+    const float displayY = easyMode ? H*.745f : H*.385f;
+    const float displayH = easyMode ? H*.135f : H*.155f;
     const float leftX = easyMode ? W*.105f : W*.045f;
     const float leftW = easyMode ? W*.79f : W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
@@ -1888,8 +1921,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     if (!easyMode)
         g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
 
-    // Side-mounted vertical LED meters.
-    for (int side=0; side<2; ++side)
+    // Side-mounted vertical LED meters belong to the expanded PRO workbench.
+    if (!easyMode) for (int side=0; side<2; ++side)
     {
         const float x = side==0 ? 20.0f : W-34.0f;
         g.setColour (juce::Colour (0xff020302)); g.fillRoundedRectangle (x, displayY-3, 13, displayH+7, 3);
@@ -1902,52 +1935,58 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         }
     }
 
-    // Subtle central divider and lower graveyard floor.
-    g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.565f, W*.96f, H*.565f, 1);
-    g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f));
-    g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f), 1.0f);
+    // PRO gets its extra divider and lower workbench floor; EASY stays minimal.
+    if (!easyMode)
+    {
+        g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.565f, W*.96f, H*.565f, 1);
+        g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f));
+        g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f), 1.0f);
+    }
 
     // Control captions are rendered by their JUCE Label components only.
     // Drawing a second copy here caused the lower-row lettering to collide.
     const float margin = W*.035f, gap = W*.012f;
     const float cell = (W-2*margin-8*gap)/9.0f;
     const float topY = H*.215f, bottomY = H*.575f;
+    const float easyCell = W*.235f, easyGap = W*.025f;
+    const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
     for (int i=0; i<9; ++i)
     {
-        const float x = margin+i*(cell+gap);
-        const float y = i<4 ? topY : bottomY;
-        const float h = i<4 ? H*.155f : H*.215f;
+        const float x = easyMode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
+        const float y = easyMode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
+        const float cardW = easyMode ? easyCell : cell;
+        const float h = easyMode ? H*.16f : (i<4 ? H*.155f : H*.215f);
         // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
         juce::Path slab;
-        slab.startNewSubPath (x+cell*.5f, y);
-        slab.lineTo (x+cell*.91f, y+h*.15f);
-        slab.lineTo (x+cell*.89f, y+h*.88f);
-        slab.quadraticTo (x+cell*.88f, y+h, x+cell*.72f, y+h);
-        slab.lineTo (x+cell*.28f, y+h);
-        slab.quadraticTo (x+cell*.12f, y+h, x+cell*.11f, y+h*.88f);
-        slab.lineTo (x+cell*.09f, y+h*.15f);
+        slab.startNewSubPath (x+cardW*.5f, y);
+        slab.lineTo (x+cardW*.91f, y+h*.15f);
+        slab.lineTo (x+cardW*.89f, y+h*.88f);
+        slab.quadraticTo (x+cardW*.88f, y+h, x+cardW*.72f, y+h);
+        slab.lineTo (x+cardW*.28f, y+h);
+        slab.quadraticTo (x+cardW*.12f, y+h, x+cardW*.11f, y+h*.88f);
+        slab.lineTo (x+cardW*.09f, y+h*.15f);
         slab.closeSubPath();
         g.setColour (juce::Colour (0xff010201)); g.fillPath (slab, juce::AffineTransform::translation (2,5));
         juce::ColourGradient rock (juce::Colour (0xff55482c), x, y,
-                                   juce::Colour (0xff100f0a), x+cell, y+h, false);
+                                   juce::Colour (0xff100f0a), x+cardW, y+h, false);
         g.setGradientFill (rock); g.fillPath (slab);
-        ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cell, h }, .92f);
+        ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cardW, h }, .92f);
         g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
         g.setColour (parchment.withAlpha (.12f));
         for (int k=0; k<19; ++k)
         {
-            const float gx=x+cell*(.18f+((k*17)%61)/100.0f);
+            const float gx=x+cardW*(.18f+((k*17)%61)/100.0f);
             const float gy=y+h*(.18f+((k*23)%65)/100.0f);
             g.drawLine (gx,gy,gx+3+(k%5),gy+1+(k%4),.7f);
         }
         g.setColour (yellowDim.withAlpha (.8f));
-        g.drawLine (x+cell*.5f,y+h*.09f,x+cell*.5f,y+h*.28f,1.4f);
-        g.drawLine (x+cell*.39f,y+h*.16f,x+cell*.61f,y+h*.16f,1.4f);
+        g.drawLine (x+cardW*.5f,y+h*.09f,x+cardW*.5f,y+h*.28f,1.4f);
+        g.drawLine (x+cardW*.39f,y+h*.16f,x+cardW*.61f,y+h*.16f,1.4f);
         // Hairline fractures emerge from the weathered outer shoulders.
         if (i==0 || i==3 || i==5 || i==8)
         {
-            drawStoneCrack (g, x+cell*.17f, y+h*.30f, h*.36f, i==3 || i==8);
-            drawStoneCrack (g, x+cell*.83f, y+h*.52f, h*.24f, i==0 || i==5);
+            drawStoneCrack (g, x+cardW*.17f, y+h*.30f, h*.36f, i==3 || i==8);
+            drawStoneCrack (g, x+cardW*.83f, y+h*.52f, h*.24f, i==0 || i==5);
         }
     }
 
@@ -1990,25 +2029,28 @@ void ZaagForgeAudioProcessorEditor::resized()
     const float margin=W*.035f, gap=W*.012f;
     const float cell=(W-2*margin-8*gap)/9.0f;
     const float topY=H*.215f, bottomY=H*.575f;
+    const float easyCell=W*.235f, easyGap=W*.025f;
+    const float easyStartX=(W-(3.0f*easyCell+2.0f*easyGap))*.5f;
     const std::array<int,9> primary { 0,1,2,3,5,6,7,8,9 };
 
     // The nine hero controls sit directly on the nine tombstone faceplates.
     for (int slot=0; slot<9; ++slot)
     {
         auto& c=*controls[(size_t)primary[(size_t)slot]];
-        const float x=margin+slot*(cell+gap);
-        const float y=slot<4 ? topY : bottomY;
-        const float h=slot<4 ? H*.155f : H*.215f;
-        const int knobW=(int)(cell*.82f);
+        const float x=easyMode ? easyStartX+(slot%3)*(easyCell+easyGap) : margin+slot*(cell+gap);
+        const float cardW=easyMode ? easyCell : cell;
+        const float y=easyMode ? H*.185f+(slot/3)*H*.18f : (slot<4 ? topY : bottomY);
+        const float h=easyMode ? H*.16f : (slot<4 ? H*.155f : H*.215f);
+        const int knobW=(int)(cardW*.82f);
         // Reserve a clean caption lane below the rotary value readout.
         const int knobH=(int)(h*.66f);
-        const int cx=(int)(x+(cell-knobW)*.5f);
+        const int cx=(int)(x+(cardW-knobW)*.5f);
         const int cy=(int)(y+h*.035f);
         if (primary[(size_t)slot] == 0)
         {
-            const int pitchW = (int)(cell*.48f);
-            c.slider.setBounds ((int)(x+(cell-pitchW)*.5f), cy, pitchW, knobH);
-            c.choice.setBounds ((int)(x+(cell-pitchW)*.5f), cy, pitchW, knobH);
+            const int pitchW = (int)(cardW*.48f);
+            c.slider.setBounds ((int)(x+(cardW-pitchW)*.5f), cy, pitchW, knobH);
+            c.choice.setBounds ((int)(x+(cardW-pitchW)*.5f), cy, pitchW, knobH);
         }
         else
         {
@@ -2016,7 +2058,7 @@ void ZaagForgeAudioProcessorEditor::resized()
             c.choice.setBounds(cx,cy,knobW,knobH);
         }
         c.label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
-        c.label.setBounds((int)x,(int)(y+h-17),(int)cell,14);
+        c.label.setBounds((int)x,(int)(y+h-17),(int)cardW,14);
     }
 
     // PRO workbench: existing oscillator/FM controls plus one ADSR and one assignable LFO.
@@ -2037,9 +2079,9 @@ void ZaagForgeAudioProcessorEditor::resized()
     proButton.setBounds((int)W-250,22,72,30);
     randomButton.setBounds((int)W-170,22,78,30);
     resetButton.setBounds((int)W-84,22,62,30);
-    const float displayY = easyMode ? H*.405f : H*.385f;
+    const float displayY = easyMode ? H*.745f : H*.385f;
     const float rightX = W*.475f, rightW = W*.405f;
-    const float displayH = easyMode ? H*.235f : H*.155f;
+    const float displayH = easyMode ? H*.135f : H*.155f;
     multibandToggle.setBounds ((int)(rightX+rightW-92.0f), (int)(displayY-23.0f), 90, 20);
     const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
     const std::array<float, 5> edges { 20.0f, 120.0f, 650.0f, 3200.0f,
