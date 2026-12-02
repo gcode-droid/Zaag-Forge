@@ -788,6 +788,42 @@ public:
         tomb.lineTo (cx - r * .72f, top + r * .42f);
         tomb.closeSubPath();
 
+        // Machined mounting socket beneath each tombstone control: a dark
+        // steel flange, worn brass retaining ring, index notches and real bolts.
+        const float socketW = r * 1.92f, socketH = r * 1.78f;
+        const juce::Rectangle<float> socket (cx-socketW*.5f, cy-socketH*.5f,
+                                              socketW, socketH);
+        g.setColour (juce::Colour (0xff010201).withAlpha (.98f));
+        g.fillEllipse (socket.expanded (2.5f).translated (1.0f, 3.0f));
+        juce::ColourGradient flange (juce::Colour (0xff766039), socket.getX(), socket.getY(),
+                                     juce::Colour (0xff090a07), socket.getRight(), socket.getBottom(), false);
+        g.setGradientFill (flange);
+        g.fillEllipse (socket);
+        g.setColour (juce::Colour (0xffc19a4a).withAlpha (.58f));
+        g.drawEllipse (socket.reduced (1.0f), 1.15f);
+        g.setColour (juce::Colour (0xff020302).withAlpha (.95f));
+        g.drawEllipse (socket.reduced (3.0f), 1.4f);
+        g.setColour (juce::Colour (0xffffe2a0).withAlpha (.24f));
+        g.drawArc (socket.getX()+2.0f, socket.getY()+2.0f, socket.getWidth()-4.0f,
+                   socket.getHeight()-4.0f, juce::MathConstants<float>::pi*1.12f,
+                   juce::MathConstants<float>::pi*1.88f, true, 1.0f);
+        // Engraved index marks are fixed to the socket, not the moving value.
+        for (int tick=0; tick<24; ++tick)
+        {
+            const float a = juce::MathConstants<float>::twoPi * (float) tick / 24.0f;
+            const float rx = socket.getWidth()*.5f, ry = socket.getHeight()*.5f;
+            const float inner = tick % 3 == 0 ? .83f : .90f;
+            const float x1 = cx + std::cos (a)*rx*inner;
+            const float y1 = cy + std::sin (a)*ry*inner;
+            const float x2 = cx + std::cos (a)*rx*.96f;
+            const float y2 = cy + std::sin (a)*ry*.96f;
+            g.setColour (tick % 3 == 0 ? juce::Colour (0xffffd77b).withAlpha (.72f)
+                                       : juce::Colour (0xff080805).withAlpha (.85f));
+            g.drawLine (x1, y1, x2, y2, tick % 3 == 0 ? 1.0f : .65f);
+        }
+        drawRivet (g, cx-socketW*.34f, cy, r*.075f);
+        drawRivet (g, cx+socketW*.34f, cy, r*.075f);
+
         // A low, breathing ember remains under every stone; touch wakes the rune.
         g.setColour (yellow.withAlpha (hot ? .075f + pulse*.075f : .018f + pulse*.018f));
         g.fillEllipse (cx-r*1.18f, cy-r*1.18f, r*2.36f, r*2.36f);
@@ -981,6 +1017,19 @@ public:
         g.fillRoundedRectangle (track, 4.0f);
         g.setColour (yellowDim.withAlpha (.9f));
         g.drawRoundedRectangle (track, 4.0f, 1.0f);
+        // Pitch rail is held by a pair of recessed clamp brackets.
+        for (float yy : { top+5.0f, bottom-5.0f })
+        {
+            juce::Rectangle<float> clamp (cx-trackW*.5f-5.0f, yy-3.0f, trackW+10.0f, 6.0f);
+            juce::ColourGradient clampMetal (juce::Colour (0xff92743b), clamp.getX(), clamp.getY(),
+                                              juce::Colour (0xff17150d), clamp.getRight(), clamp.getBottom(), false);
+            g.setGradientFill (clampMetal);
+            g.fillRoundedRectangle (clamp, 1.8f);
+            g.setColour (juce::Colour (0xffd5b66b).withAlpha (.58f));
+            g.drawRoundedRectangle (clamp, 1.8f, .8f);
+            drawRivet (g, clamp.getX()+2.2f, clamp.getCentreY(), 1.35f);
+            drawRivet (g, clamp.getRight()-2.2f, clamp.getCentreY(), 1.35f);
+        }
 
         // Twenty-four semitone divisions with a brighter C / zero reference.
         for (int st=-24; st<=24; ++st)
