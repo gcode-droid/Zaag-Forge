@@ -152,7 +152,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         c.label.setColour (juce::Label::textColourId, yellowHot);
         addAndMakeVisible (c.label);
         c.isChoice = (i == 10 || i == 11);
-        c.advanced = (i >= 10);
+        c.advanced = (i == 4 || i >= 10);
         if (c.isChoice)
         {
             c.choice.addItem ("SINE", 1); c.choice.addItem ("SAW", 2);
@@ -243,201 +243,246 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
 
 void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    const float W = (float)getWidth(), H = (float)getHeight();
+    const float W = (float) getWidth(), H = (float) getHeight();
     g.fillAll (voidBlack);
 
-    // Distressed metal frame, inner bevel and hazard-stripe corner details.
-    juce::ColourGradient bg (juce::Colour (0xff292315), 0, 0, voidBlack, W, H, false);
-    g.setGradientFill (bg); g.fillRect (getLocalBounds());
-    g.setColour (yellowDim); g.drawRect (2, 2, getWidth()-4, getHeight()-4, 2);
-    g.setColour (juce::Colour (0xff5b4818)); g.drawRect (7, 7, getWidth()-14, getHeight()-14, 1);
-    for (int i=0;i<120;i++)
+    // Layered, distressed cemetery-metal backdrop.
+    juce::ColourGradient bg (juce::Colour (0xff282315), 0, 0,
+                             juce::Colour (0xff050604), W, H, false);
+    g.setGradientFill (bg);
+    g.fillRect (getLocalBounds());
+
+    // Stone and oxidised-metal grain: deterministic scratches, pits and dust.
+    for (int i = 0; i < 1150; ++i)
     {
-        const float x = (float)((i*97)%juce::jmax(1,getWidth()));
-        const float y = (float)((i*53)%juce::jmax(1,getHeight()));
-        g.setColour (parchment.withAlpha ((i%3==0) ? .045f : .018f));
-        g.fillRect (x, y, (float)(1+(i%3)), 1.0f);
+        const int xx = (i * 7919 + (i % 17) * 43) % juce::jmax (1, getWidth());
+        const int yy = (i * 3571 + (i % 29) * 19) % juce::jmax (1, getHeight());
+        const float a = (i % 7 == 0) ? 0.095f : 0.025f;
+        g.setColour ((i % 5 == 0 ? parchment : yellowDim).withAlpha (a));
+        g.fillRect ((float) xx, (float) yy, (float) (1 + i % 3), 1.0f);
     }
 
-    // Header: distant moon, cemetery fence and crooked headstones.
-    g.setColour (juce::Colour (0xff090a05)); g.fillRect (0, 0, getWidth(), 205);
-    g.setColour (juce::Colour (0xff5b4717).withAlpha (.28f));
-    g.fillEllipse (W*.62f, -55.0f, 250.0f, 250.0f);
-    g.setColour (yellow.withAlpha (.13f)); g.fillEllipse (W*.635f, -40.0f, 220.0f, 220.0f);
-    for (int i=0;i<46;i++)
+    // Heavy outer frame and inset bevel.
+    g.setColour (juce::Colour (0xff80601b)); g.drawRect (2, 2, getWidth()-4, getHeight()-4, 3);
+    g.setColour (juce::Colour (0xff2d2616)); g.drawRect (8, 8, getWidth()-16, getHeight()-16, 5);
+    g.setColour (yellowDim.withAlpha (.75f)); g.drawRect (13, 13, getWidth()-26, getHeight()-26, 1);
+
+    // Cemetery panorama behind the upper controls.
+    const float headerBottom = H * .205f;
+    g.setColour (juce::Colour (0xff080a07)); g.fillRect (14, 14, W-28, headerBottom);
+    juce::ColourGradient moon (juce::Colour (0xffb18a32).withAlpha (.26f), W*.72f, 12,
+                               juce::Colour (0xff17170e).withAlpha (0.0f), W*.72f+190, 190, true);
+    g.setGradientFill (moon); g.fillEllipse (W*.64f, -48, 270, 270);
+    g.setColour (juce::Colour (0xffd4b65a).withAlpha (.14f)); g.fillEllipse (W*.675f, -22, 205, 205);
+
+    // Distant crooked graveyard silhouettes.
+    for (int i = 0; i < 43; ++i)
     {
-        const float x = 450.0f + i*25.0f;
-        const float h = 42.0f + (float)((i*19)%55);
-        drawGrave (g, x, 195.0f-h, 21.0f, h, .42f);
-        g.setColour (yellowDim.withAlpha (.18f));
-        g.drawLine (x-6, 197, x+28, 197, 1);
+        const float x = W*.27f + i * (W*.69f/43.0f);
+        const float gh = 30.0f + (float)((i*37)%64);
+        juce::Path grave;
+        grave.startNewSubPath (x+10, headerBottom-gh);
+        grave.lineTo (x+2, headerBottom-gh+10);
+        grave.lineTo (x+3, headerBottom-3);
+        grave.lineTo (x+19, headerBottom-3);
+        grave.lineTo (x+18, headerBottom-gh+10);
+        grave.closeSubPath();
+        g.setColour (juce::Colour (0xff020302).withAlpha (.92f)); g.fillPath (grave);
+        g.setColour (yellowDim.withAlpha (.17f)); g.strokePath (grave, juce::PathStrokeType (1));
     }
-    // Reaper body and tilted hat. The head has a subtle idle sway and eye-glow pulse.
-    const float sway = std::sin (animationFrame*.025f)*5.0f;
-    const float pulse = .55f + .45f*std::sin (animationFrame*.09f);
+    g.setColour (juce::Colour (0xff080805)); g.fillRect (14, headerBottom-7, W-28, 12);
+
+    // Animated cemetery keeper, kept to the right so the logo stays readable.
+    const float sway = std::sin (animationFrame*.022f) * 3.5f;
+    const float glow = .55f + .4f * std::sin (animationFrame*.085f);
     juce::Path cloak;
-    cloak.startNewSubPath (W-315, 205); cloak.lineTo (W-275+sway, 82);
-    cloak.quadraticTo (W-225+sway, 28, W-170, 88);
-    cloak.lineTo (W-118, 205); cloak.closeSubPath();
-    g.setColour (juce::Colour (0xff030302)); g.fillPath (cloak);
-    g.setColour (yellowDim.withAlpha (.6f)); g.strokePath (cloak, juce::PathStrokeType (2));
-    g.setColour (juce::Colour (0xff050504)); g.fillEllipse (W-278+sway, 22, 126, 105);
+    cloak.startNewSubPath (W-310, headerBottom);
+    cloak.lineTo (W-286+sway, 88);
+    cloak.quadraticTo (W-242+sway, 32, W-190, 87);
+    cloak.lineTo (W-130, headerBottom);
+    cloak.closeSubPath();
+    g.setColour (juce::Colour (0xff020302)); g.fillPath (cloak);
+    g.setColour (yellowDim.withAlpha (.55f)); g.strokePath (cloak, juce::PathStrokeType (2));
+    g.setColour (juce::Colour (0xff030302)); g.fillEllipse (W-277+sway, 40, 110, 88);
     juce::Path hat;
-    hat.addTriangle (W-305+sway, 66, W-135+sway, 66, W-218+sway, 4);
-    g.setColour (juce::Colour (0xff030302)); g.fillPath (hat);
-    g.setColour (yellowDim.withAlpha (.8f)); g.drawLine (W-307+sway, 66, W-133+sway, 66, 3);
-    g.setColour (yellow.withAlpha (pulse)); g.fillEllipse (W-237+sway, 81, 12, 4);
-    g.fillEllipse (W-202+sway, 81, 12, 4);
-    g.setColour (yellow.withAlpha (.35f)); g.drawEllipse (W-241+sway, 75, 20, 15, 2);
-    g.drawEllipse (W-206+sway, 75, 20, 15, 2);
+    hat.addTriangle (W-302+sway, 72, W-139+sway, 72, W-220+sway, 9);
+    g.setColour (juce::Colour (0xff020201)); g.fillPath (hat);
+    g.setColour (yellowDim.withAlpha (.8f)); g.drawLine (W-305+sway, 72, W-136+sway, 72, 3);
+    g.setColour (yellow.withAlpha (glow));
+    g.fillEllipse (W-237+sway, 91, 11, 4); g.fillEllipse (W-204+sway, 91, 11, 4);
 
-    // Header title and grungy lettering.
-    g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
-    g.drawText ("☠  ZAAG LOOPA", 18, 8, 300, 25, juce::Justification::left);
-    g.setFont (juce::Font (juce::FontOptions (58.0f, juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
-    g.drawFittedText ("ZAAG LOOPA", 24, 36, 690, 90, juce::Justification::left, 1);
-    g.setFont (juce::Font (juce::FontOptions (17.0f, juce::Font::bold).withName ("Arial")));
-    g.drawText ("MODULAR ZAAG KICK CONSTRUCTOR", 45, 129, 560, 26, juce::Justification::left);
-    g.setColour (yellowDim); g.drawLine (24, 160, W-24, 160, 1.5f);
-    g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (31.0f, juce::Font::bold | juce::Font::italic).withName ("Arial")));
-    g.drawFittedText ("6 FEET\nUNDER", (int)W-180, 95, 155, 90, juce::Justification::centred, 2);
+    // Header typography and top-right mode/action buttons.
+    g.setColour (yellow);
+    g.setFont (juce::Font (juce::FontOptions (54.0f, juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
+    g.drawFittedText ("ZAAG LOOPA", 28, 22, (int)(W*.46f), 83, juce::Justification::left, 1);
+    g.setColour (parchment);
+    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
+    g.drawText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", 42, 108, 620, 22, juce::Justification::left);
+    g.setColour (yellowDim); g.drawLine (28, 139, W-28, 139, 1.5f);
 
-    // Top display windows with a scanning glow and live animated trace.
-    auto display = [&g] (juce::Rectangle<float> a, bool spectrum, int frame)
+    // Two central oscilloscope windows, recessed into the metal console.
+    const float displayY = H*.385f;
+    const float displayH = H*.155f;
+    const float leftX = W*.045f, leftW = W*.405f;
+    const float rightX = W*.475f, rightW = W*.405f;
+    auto drawDisplay = [&g] (juce::Rectangle<float> r, bool spectrum, int frame)
     {
-        g.setColour (voidBlack); g.fillRoundedRectangle (a, 7);
-        g.setColour (yellowDim); g.drawRoundedRectangle (a, 7, 1.4f);
+        g.setColour (juce::Colour (0xff020402)); g.fillRoundedRectangle (r, 5);
+        juce::ColourGradient bezel (juce::Colour (0xff4a3b19), r.getX(), r.getY(),
+                                    juce::Colour (0xff080906), r.getRight(), r.getBottom(), false);
+        g.setGradientFill (bezel); g.drawRoundedRectangle (r.expanded (3), 7, 5);
+        g.setColour (yellowDim.withAlpha (.5f)); g.drawRoundedRectangle (r, 5, 1.2f);
         g.setColour (yellow.withAlpha (.12f));
-        for (int i=1;i<10;i++) g.drawVerticalLine ((int)(a.getX()+a.getWidth()*i/10), a.getY(), a.getBottom());
-        for (int i=1;i<5;i++) g.drawHorizontalLine ((int)(a.getY()+a.getHeight()*i/5), a.getX(), a.getRight());
-        const float scan = a.getX()+std::fmod(frame*1.7f,a.getWidth());
-        g.setColour (yellow.withAlpha (.10f)); g.fillRect (scan, a.getY(), 14.0f, a.getHeight());
-        g.setColour (yellow);
+        for (int i=1; i<12; ++i) g.drawVerticalLine ((int)(r.getX()+r.getWidth()*i/12), r.getY(), r.getBottom());
+        for (int i=1; i<6; ++i) g.drawHorizontalLine ((int)(r.getY()+r.getHeight()*i/6), r.getX(), r.getRight());
+        const float scan = r.getX() + std::fmod ((float)frame*1.3f, r.getWidth());
+        g.setColour (yellow.withAlpha (.09f)); g.fillRect (scan, r.getY(), 11.0f, r.getHeight());
         if (spectrum)
         {
-            constexpr int bars=74;
-            for(int i=0;i<bars;i++)
+            for (int i=0; i<96; ++i)
             {
-                const float envelope = .12f + .8f*std::exp(-i/20.0f);
-                const float mod = .45f+.55f*std::abs(std::sin(i*1.39f+frame*.055f));
-                const float v = envelope*mod;
-                const float bw = a.getWidth()/bars*.62f;
-                g.fillRect(a.getX()+i*a.getWidth()/bars,a.getBottom()-v*a.getHeight()*.78f,bw,v*a.getHeight()*.78f);
+                const float env = .12f + .82f*std::exp (-i/25.0f);
+                const float wobble = .28f + .72f*std::abs (std::sin (i*1.17f+frame*.047f));
+                const float bh = env*wobble*r.getHeight()*.78f;
+                g.setColour (yellow.withAlpha (.72f + .25f*wobble));
+                g.fillRect (r.getX()+i*r.getWidth()/96.0f, r.getBottom()-bh,
+                            r.getWidth()/160.0f, bh);
             }
         }
         else
         {
             juce::Path wave;
-            for(int i=0;i<=420;i++)
+            for (int i=0; i<=520; ++i)
             {
-                const float t=i/420.0f, x=a.getX()+t*a.getWidth();
-                const float attack=std::min(1.0f,t*10.0f);
-                const float y=a.getCentreY()-std::sin(t*94.0f+frame*.025f)*std::exp(-t*4.5f)*attack*a.getHeight()*.43f;
-                if(i==0) wave.startNewSubPath(x,y); else wave.lineTo(x,y);
+                const float t=i/520.0f, x=r.getX()+t*r.getWidth();
+                const float env=std::exp (-t*4.2f);
+                const float y=r.getCentreY()-std::sin (t*105.0f+frame*.021f)*env*r.getHeight()*.43f;
+                if (i==0) wave.startNewSubPath (x,y); else wave.lineTo (x,y);
             }
-            g.strokePath(wave,juce::PathStrokeType(2.2f));
-            g.setColour (yellow.withAlpha (.16f)); g.strokePath(wave,juce::PathStrokeType(6.0f));
+            g.setColour (yellow.withAlpha (.18f)); g.strokePath (wave, juce::PathStrokeType (7));
+            g.setColour (yellowHot); g.strokePath (wave, juce::PathStrokeType (2));
         }
     };
-    display ({18, 214, W*.315f, 158}, false, animationFrame);
-    display ({W*.34f, 214, W*.345f, 158}, true, animationFrame);
-    g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold).withName ("Arial")));
-    g.drawText ("WAVEFORM", 30, 219, 180, 22, juce::Justification::left);
-    g.drawText ("SPECTRUM", (int)(W*.35f), 219, 180, 22, juce::Justification::left);
+    drawDisplay ({leftX, displayY, leftW, displayH}, false, animationFrame);
+    drawDisplay ({rightX, displayY, rightW, displayH}, true, animationFrame);
+    g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
+    g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
+    g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
 
-    // Master output monument and animated LED meter.
-    const float mx=W-260.0f;
-    g.setColour (yellow); g.drawText ("MASTER OUTPUT", (int)mx, 218, 230, 24, juce::Justification::centred);
-    drawGrave (g,mx+54,245,120,125,.9f);
-    g.setColour (yellow); g.drawEllipse (mx+75,267,78,78,2);
-    g.setColour (yellowHot); g.drawLine (mx+114,279,mx+114,319,4);
-    g.setColour (parchment); g.setFont (juce::Font (juce::FontOptions (15.0f,juce::Font::bold).withName("Arial")));
-    g.drawText (juce::String (smoothedOutput,1)+" dB",(int)mx+65,342,100,20,juce::Justification::centred);
-    for(int i=0;i<12;i++)
+    // Side-mounted vertical LED meters.
+    for (int side=0; side<2; ++side)
     {
-        const float bh=8.0f, by=250.0f+i*10.0f;
-        const bool lit = i < juce::jlimit(1,12,juce::roundToInt((smoothedOutput+24.0f)/2.5f));
-        g.setColour (lit ? yellow : yellowDim.withAlpha(.25f));
-        g.fillRect (W-55.0f,by,25.0f,bh);
-    }
-    g.setColour (yellowDim); g.drawRect ((int)W-58,247,31,126,1);
-
-    // Exact reference-inspired module geometry: four upper modules, five lower modules.
-    const float upperY=386.0f, upperH=208.0f, lowerY=604.0f, lowerH=196.0f;
-    auto panel = [&g] (float x,float y,float w,float h,int idx)
-    {
-        juce::Rectangle<float> r(x,y,w,h);
-        juce::ColourGradient grad(stoneHi,x,y,coal,x+w,y+h,false);
-        g.setGradientFill(grad); g.fillRoundedRectangle(r,8);
-        g.setColour(yellowDim); g.drawRoundedRectangle(r,8,2);
-        g.setColour(yellow.withAlpha(.13f)); g.drawRoundedRectangle(r.reduced(5),6,1);
-        // corner rivets, hazard slashes and etched stone grain
-        for(int k=0;k<4;k++)
+        const float x = side==0 ? 20.0f : W-34.0f;
+        g.setColour (juce::Colour (0xff020302)); g.fillRoundedRectangle (x, displayY-3, 13, displayH+7, 3);
+        for (int i=0; i<22; ++i)
         {
-            const float px=x+10+(k%2)*(w-20), py=y+10+(k/2)*(h-20);
-            g.setColour(yellowDim); g.fillEllipse(px-2,py-2,4,4);
+            const bool on = i < (side==0 ? 8+(animationFrame/4)%8 : 7+(animationFrame/5)%9);
+            g.setColour (on ? yellow.withAlpha (.92f) : yellowDim.withAlpha (.22f));
+            g.fillRect (x+3, displayY+displayH-5-i*(displayH-8)/22.0f, 7, 3);
         }
-        g.setColour(yellow.withAlpha(.10f));
-        for(int k=0;k<8;k++) g.drawLine(x+10+k*5,y+h-8,x+26+k*5,y+h-24,1);
-        g.setColour(yellow);
-        g.setFont(juce::Font(juce::FontOptions(16.0f,juce::Font::bold).withName("Arial")));
-        g.drawFittedText(moduleNames[(size_t)idx],(int)x+12,(int)y+7,(int)w-24,24,juce::Justification::centred,1);
-        g.setColour(yellowDim); g.drawLine(x+16,y+34,x+w-16,y+34,1);
-    };
-    const float side=14, gap=12;
-    const float upperW=(W-side*2-gap*3)/4;
-    for(int i=0;i<4;i++) panel(side+i*(upperW+gap),upperY,upperW,upperH,i);
-    const float lowerW=(W-side*2-gap*4)/5;
-    for(int i=0;i<5;i++) panel(side+i*(lowerW+gap),lowerY,lowerW,lowerH,i+4);
+    }
 
-    // Bottom control rail.
-    g.setColour (yellowDim); g.drawLine(14,H-108,W-14,H-108,1.4f);
-    g.setColour (yellow.withAlpha(.10f)); g.fillRoundedRectangle(14,H-102,W-28,88,7);
-    drawGrave(g, W-115,H-98,74,78,.9f);
-    g.setColour(yellow); g.setFont(juce::Font(juce::FontOptions(12.0f,juce::Font::bold).withName("Arial")));
-    g.drawText("OUTPUT ROUTING  /  STEREO",(int)W-420,(int)H-75,270,25,juce::Justification::centred);
+    // Subtle central divider and lower graveyard floor.
+    g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.565f, W*.96f, H*.565f, 1);
+    g.setColour (juce::Colour (0xff090905)); g.fillRect (14, H*.84f, W-28, H*.145f);
+    g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (14, H*.84f, W-28, H*.145f, 1);
+
+    // Engraved labels under each actual interactive tombstone.
+    g.setColour (yellow.withAlpha (.9f));
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
+    const std::array<const char*,9> labels { "PITCH", "DROP", "PUNCH", "DECAY",
+                                               "DISTORTION", "FOLD", "SUB", "FILTER", "OUTPUT" };
+    const float margin = W*.035f, gap = W*.012f;
+    const float cell = (W-2*margin-8*gap)/9.0f;
+    const float topY = H*.215f, bottomY = H*.575f;
+    for (int i=0; i<9; ++i)
+    {
+        const float x = margin+i*(cell+gap);
+        const float y = i<4 ? topY : bottomY;
+        const float h = i<4 ? H*.155f : H*.215f;
+        // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
+        juce::Path slab;
+        slab.startNewSubPath (x+cell*.5f, y);
+        slab.lineTo (x+cell*.91f, y+h*.15f);
+        slab.lineTo (x+cell*.89f, y+h*.88f);
+        slab.quadraticTo (x+cell*.88f, y+h, x+cell*.72f, y+h);
+        slab.lineTo (x+cell*.28f, y+h);
+        slab.quadraticTo (x+cell*.12f, y+h, x+cell*.11f, y+h*.88f);
+        slab.lineTo (x+cell*.09f, y+h*.15f);
+        slab.closeSubPath();
+        g.setColour (juce::Colour (0xff010201)); g.fillPath (slab, juce::AffineTransform::translation (2,5));
+        juce::ColourGradient rock (juce::Colour (0xff55482c), x, y,
+                                   juce::Colour (0xff100f0a), x+cell, y+h, false);
+        g.setGradientFill (rock); g.fillPath (slab);
+        g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
+        g.setColour (parchment.withAlpha (.12f));
+        for (int k=0; k<19; ++k)
+        {
+            const float gx=x+cell*(.18f+((k*17)%61)/100.0f);
+            const float gy=y+h*(.18f+((k*23)%65)/100.0f);
+            g.drawLine (gx,gy,gx+3+(k%5),gy+1+(k%4),.7f);
+        }
+        g.setColour (yellowDim.withAlpha (.8f));
+        g.drawLine (x+cell*.5f,y+h*.09f,x+cell*.5f,y+h*.28f,1.4f);
+        g.drawLine (x+cell*.39f,y+h*.16f,x+cell*.61f,y+h*.16f,1.4f);
+        g.setColour (yellowHot);
+        g.drawText (labels[(size_t)i], (int)x, (int)(y+h-18), (int)cell, 15, juce::Justification::centred);
+    }
+
+    // Footer ornament and animated output readout.
+    g.setColour (yellowDim); g.drawLine (28, H-23, W-28, H-23, 1);
+    g.setColour (parchment); g.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
+    g.drawText ("ZAAG LOOPA  //  SIX FEET UNDER  //  MIDI TRIGGERED",
+                28, (int)H-20, (int)W-56, 13, juce::Justification::centred);
 }
 
 void ZaagForgeAudioProcessorEditor::resized()
 {
     const float W=(float)getWidth(), H=(float)getHeight();
-    title.setBounds(20,28,(int)(W*.44f),70);
-    subtitle.setBounds(38,124,(int)(W*.42f),25);
-    easyButton.setBounds((int)W-264,18,116,34);
-    proButton.setBounds((int)W-140,18,116,34);
+    const float margin=W*.035f, gap=W*.012f;
+    const float cell=(W-2*margin-8*gap)/9.0f;
+    const float topY=H*.215f, bottomY=H*.575f;
+    const std::array<int,9> primary { 0,1,2,3,5,6,7,8,9 };
 
-    const float side=14, gap=12, upperY=386, upperH=208, lowerY=604, lowerH=196;
-    const float upperW=(W-side*2-gap*3)/4;
-    const float lowerW=(W-side*2-gap*4)/5;
-    const std::array<int,15> moduleFor {0,1,6,0,3,2,2,5,7,8,0,3,3,5,3};
-    const std::array<int,15> orderInModule {0,0,1,1,0,0,1,0,0,0,2,2,3,1,4};
-    std::array<int,9> count {};
-    for(size_t i=0;i<controls.size();++i)
+    // The nine hero controls sit directly on the nine tombstone faceplates.
+    for (int slot=0; slot<9; ++slot)
     {
-        const int m=moduleFor[i], n=orderInModule[i];
-        const bool top=m<4;
-        const float x=side+(top?m*(upperW+gap):(m-4)*(lowerW+gap));
-        const float y=top?upperY:lowerY, w=top?upperW:lowerW;
-        const int cols=top?4:3;
-        const float cellW=(w-18.0f)/cols;
-        const int col=n%cols;
-        const int row=n/cols;
-        auto& c=*controls[i];
-        const int cx=(int)(x+9+col*cellW), cy=(int)(y+38+row*84);
-        c.label.setBounds(cx,cy,(int)cellW,16);
-        if(c.isChoice) c.choice.setBounds(cx+2,cy+18,(int)cellW-4,24);
-        else c.slider.setBounds(cx+1,cy+15,(int)cellW-2,68);
-        ++count[(size_t)m];
+        auto& c=*controls[(size_t)primary[(size_t)slot]];
+        const float x=margin+slot*(cell+gap);
+        const float y=slot<4 ? topY : bottomY;
+        const float h=slot<4 ? H*.155f : H*.215f;
+        const int knobW=(int)(cell*.82f);
+        const int knobH=(int)(h*.78f);
+        const int cx=(int)(x+(cell-knobW)*.5f);
+        const int cy=(int)(y+h*.07f);
+        c.label.setBounds((int)x,(int)(y+h-18),(int)cell,15);
+        c.slider.setBounds(cx,cy,knobW,knobH);
+        c.choice.setBounds(cx,cy,knobW,knobH);
     }
-    for(size_t i=0;i<moduleNotes.size();++i)
+
+    // PRO-only synthesis controls live in a compact utility strip, never as extra tombstones.
+    const std::array<int,6> advanced { 4,10,11,12,13,14 };
+    const float stripY=H*.855f, stripH=H*.105f;
+    const float aw=(W-70.0f)/6.0f;
+    for (int i=0;i<6;++i)
     {
-        const bool top=i<4;
-        const float x=side+(top?(float)i*(upperW+gap):(float)(i-4)*(lowerW+gap));
-        const float y=top?upperY:lowerY, w=top?upperW:lowerW, h=top?upperH:lowerH;
-        moduleNotes[i].setBounds((int)x+8,(int)(y+h-22),(int)w-16,14);
-        moduleNotes[i].setText(moduleNotes[i].getText(),juce::dontSendNotification);
+        auto& c=*controls[(size_t)advanced[(size_t)i]];
+        const int x=(int)(35+i*aw);
+        c.label.setBounds(x,(int)stripY,(int)aw-6,15);
+        if(c.isChoice) c.choice.setBounds(x+2,(int)stripY+17,(int)aw-10,(int)stripH-19);
+        else c.slider.setBounds(x+2,(int)stripY+13,(int)aw-10,(int)stripH-13);
     }
-    randomButton.setBounds(28,(int)H-88,142,48);
-    resetButton.setBounds(182,(int)H-88,142,48);
-    footer.setBounds(350,(int)H-78,560,25);
+
+    easyButton.setBounds((int)W-330,22,72,30);
+    proButton.setBounds((int)W-250,22,72,30);
+    randomButton.setBounds((int)W-170,22,78,30);
+    resetButton.setBounds((int)W-84,22,62,30);
+    title.setBounds(24,20,(int)(W*.46f),82);
+    subtitle.setBounds(40,106,(int)(W*.48f),24);
+    footer.setBounds(28,(int)H-20,(int)W-56,13);
+
+    // Hide legacy module containers; the reference has one continuous console.
+    for (auto& module : modules) module.setVisible(false);
+    for (auto& note : moduleNotes) note.setVisible(false);
 }
+
