@@ -71,6 +71,7 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
     add ("stutter", "STUTTER", 0.0f, 1.0f, 0.0f, 0.001f);
     add ("lpf", "LPF", 200.0f, 18000.0f, 18000.0f, 1.0f);
     add ("hpf", "HPF", 20.0f, 2000.0f, 20.0f, 1.0f);
+    add ("bits", "BITS", 4.0f, 16.0f, 16.0f, 1.0f);
 
     addWave ("osc1_wave", "OSC 1 WAVE");
     addWave ("osc2_wave", "OSC 2 WAVE");
@@ -327,7 +328,7 @@ float ZaagForgeAudioProcessor::renderSample()
         const int holdEvery = 1 + juce::roundToInt (crush * 15.0f);
         if (crushCounter <= 0)
         {
-            const int bits = juce::jlimit (4, 16, 16 - juce::roundToInt (crush * 12.0f));
+            const int bits = juce::jlimit (4, 16, juce::roundToInt (value ("bits")));
             const float levels = (float) ((1 << bits) - 1);
             crushHeldSample = std::round (saturated * levels) / levels;
             crushCounter = holdEvery;
