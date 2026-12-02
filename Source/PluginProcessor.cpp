@@ -102,6 +102,10 @@ void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
     ampEnvelope.setSampleRate (sr);
     ampEnvelope.reset();
     lastOut = 0.0f;
+    satLowpassState.fill (0.0f);
+    const std::array<float, 3> crossoverHz { 120.0f, 650.0f, 3200.0f };
+    for (size_t i = 0; i < crossoverHz.size(); ++i)
+        satCrossoverCoeff[i] = 1.0f - std::exp ((float) (-twoPi * crossoverHz[i] / sr));
     visualiserWriteCount.store (0, std::memory_order_relaxed);
     for (auto& sample : visualiserRing)
         sample.store (0.0f, std::memory_order_relaxed);
@@ -231,10 +235,57 @@ float ZaagForgeAudioProcessor::renderSample()
 
     const float a = 1.0f - std::exp ((float) (-twoPi * tone / sr));
     lastOut += a * (x - lastOut);
+    float saturated = lastOut;
+    if (value ("sat_enable") >= 0.5f)
+    {
+        // Three low-pass split points produce four contiguous, recombinable bands.
+        const float low = satLowpassState[0] += satCrossoverCoeff[0] * (lastOut - satLowpassState[0]);
+        const float lowMid = satLowpassState[1] += satCrossoverCoeff[1] * (lastOut - satLowpassState[1]);
+        const float highMid = satLowpassState[2] += satCrossoverCoeff[2] * (lastOut - satLowpassState[2]);
+        const std::array<float, 4> bands { low, lowMid - low, highMid - lowMid, lastOut - highMid };
+        const std::array<const char*, 4> ids { "sat_low", "sat_lowmid", "sat_highmid", "sat_high" };
+        float recombined = 0.0f;
+        for (int band = 0; band < 4; ++band)
+        {
+            const float drive = juce::Decibels::decibelsToGain (value (ids[(size_t) band]));
+            const int type = juce::roundToInt (value ((juce::String (ids[(size_t) band]) + "_type").toRawUTF8()));
+            const float driven = bands[(size_t) band] * drive;
+            float shaped = 0.0f;
+            switch (type)
+            {
+                case 1: // Hard clip
+                    shaped = juce::jlimit (-1.0f, 1.0f, driven);
+                    break;
+                case 2: // Asymmetric tube transfer
+                    shaped = std::tanh (driven + 0.22f * driven * driven);
+                    break;
+                case 3: // Tape-like rounded saturation
+                    shaped = (float) (2.0 / juce::MathConstants<double>::pi * std::atan (driven * 1.8f));
+                    break;
+                case 4: // Foldback distortion
+                {
+                    float folded = std::fmod (driven + 1.0f, 4.0f);
+                    if (folded < 0.0f) folded += 4.0f;
+                    shaped = folded < 2.0f ? folded - 1.0f : 3.0f - folded;
+                    break;
+                }
+                case 5: // Diode-like asymmetric transfer
+                    shaped = std::tanh (driven) + 0.12f * (1.0f - std::exp (-juce::jmax (0.0f, driven)));
+                    break;
+                default: // Soft clip
+                    shaped = std::tanh (driven);
+                    break;
+            }
+            // Gentle drive compensation keeps the output from simply getting louder.
+            const float makeup = 1.0f / std::sqrt (juce::jmax (1.0f, drive));
+            recombined += shaped * makeup;
+        }
+        saturated = recombined;
+    }
     const float gain = juce::Decibels::decibelsToGain (outDb);
     const float envelope = ampEnvelope.getNextSample();
     age += 1.0 / sr;
-    return lastOut * gain * velocity * envelope * (float) std::exp (-t * 0.15);
+    return saturated * gain * velocity * envelope * (float) std::exp (-t * 0.15);
 }
 
 void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
