@@ -221,6 +221,10 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.setColour (clothHi.withAlpha (.55f));
     g.drawLine (cx+s*42, groundY-s*101, cx+s*51, groundY-s*91, s*.8f);
 
+    // Head assembly pivots at the collar, giving the nod a real hinge point.
+    const float pivotY = groundY-s*116;
+    const auto headTransform = juce::AffineTransform::rotation (nod, cx, pivotY);
+
     // Neck and hood rise from the coat; the face remains completely anonymous.
     juce::Path hood;
     hood.addEllipse (cx-s*31, groundY-s*157, s*62, s*70);
@@ -231,9 +235,6 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.setColour (juce::Colour (0xff555247).withAlpha (.45f));
     g.strokePath (hood, juce::PathStrokeType (s*1.1f));
 
-    // Head assembly pivots at the collar, giving the nod a real hinge point.
-    const float pivotY = groundY-s*116;
-    const auto headTransform = juce::AffineTransform::rotation (nod, cx, pivotY);
     juce::Path head;
     head.addRoundedRectangle (cx-s*23, groundY-s*164, s*46, s*58, s*13);
     head.applyTransform (headTransform);
