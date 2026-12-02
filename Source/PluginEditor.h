@@ -37,5 +37,6 @@ private:
     juce::TextButton randomButton { "RANDOMIZE" }, resetButton { "RESET ALL" };
     bool easyMode = true;
     int animationFrame = 0;
+    float smoothedOutput = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessorEditor)
 };
