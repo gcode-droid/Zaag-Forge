@@ -135,29 +135,102 @@ public:
         tomb.lineTo (cx - r * .72f, top + r * .42f);
         tomb.closeSubPath();
 
+        // Deep cast shadow, rough stone body and a double-cut bevel.
         g.setColour (juce::Colour (0xff020201));
-        g.fillPath (tomb, juce::AffineTransform::translation (0.0f, 4.0f));
-        juce::ColourGradient body (juce::Colour (0xff5b4b20), cx-r, top,
-                                   juce::Colour (0xff0a0a06), cx+r, cy+r, false);
+        g.fillPath (tomb, juce::AffineTransform::translation (1.5f, 5.0f));
+        juce::ColourGradient body (juce::Colour (0xff75613a), cx-r, top,
+                                   juce::Colour (0xff080805), cx+r, cy+r, false);
         g.setGradientFill (body); g.fillPath (tomb);
-        ZaagTextures::drawInPath (g, tomb, ZaagTextures::stone(), { cx-r, top, r*2.0f, r*2.0f }, .88f);
-        g.setColour (yellowDim); g.strokePath (tomb, juce::PathStrokeType (2.0f));
+        ZaagTextures::drawInPath (g, tomb, ZaagTextures::stone(), { cx-r, top, r*2.0f, r*2.0f }, .96f);
+
+        juce::Path bevel;
+        bevel.startNewSubPath (cx, top+r*.10f);
+        bevel.lineTo (cx+r*.61f, top+r*.47f);
+        bevel.lineTo (cx+r*.61f, cy+r*.70f);
+        bevel.quadraticTo (cx+r*.61f, cy+r*.82f, cx+r*.43f, cy+r*.82f);
+        bevel.lineTo (cx-r*.43f, cy+r*.82f);
+        bevel.quadraticTo (cx-r*.61f, cy+r*.82f, cx-r*.61f, cy+r*.70f);
+        bevel.lineTo (cx-r*.61f, top+r*.47f);
+        bevel.closeSubPath();
+        g.setColour (juce::Colour (0xffa58a4b).withAlpha (.24f));
+        g.strokePath (bevel, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colour (0xff050503).withAlpha (.72f));
+        g.strokePath (tomb, juce::PathStrokeType (3.0f));
+        g.setColour (yellowDim.withAlpha (.88f));
+        g.strokePath (tomb, juce::PathStrokeType (1.2f));
+
+        // Engraved cemetery cross on the crown of the headstone.
+        juce::Path cross;
+        cross.addRoundedRectangle (cx-r*.055f, top+r*.20f, r*.11f, r*.42f, r*.035f);
+        cross.addRoundedRectangle (cx-r*.20f, top+r*.31f, r*.40f, r*.10f, r*.035f);
+        g.setColour (juce::Colour (0xff080704).withAlpha (.88f));
+        g.fillPath (cross, juce::AffineTransform::translation (1.2f, 1.8f));
+        g.setColour (juce::Colour (0xffc4a45a).withAlpha (.78f));
+        g.strokePath (cross, juce::PathStrokeType (.8f));
+        g.setColour (juce::Colour (0xffd7bd7a).withAlpha (.18f));
+        g.fillPath (cross);
+
+        // Chipped corners, mineral streaks and tiny brass fasteners.
+        for (int i=0; i<7; ++i)
+        {
+            const float sx = (i % 2 == 0 ? -1.0f : 1.0f);
+            const float yy = top + r*(.49f + .055f*i);
+            const float xx = cx + sx*r*(.58f - .018f*i);
+            g.setColour (juce::Colour (0xff080704).withAlpha (.62f));
+            g.drawLine (xx, yy, xx-sx*r*.045f, yy+r*.035f, .8f);
+        }
+        drawRivet (g, cx-r*.53f, cy+r*.70f, r*.055f);
+        drawRivet (g, cx+r*.53f, cy+r*.70f, r*.055f);
+
         juce::Path inner;
         inner.addRoundedRectangle (cx-r*.49f, cy-r*.04f, r*.98f, r*.83f, 5.0f);
-        g.setColour (juce::Colour (0xff15130b)); g.fillPath (inner);
-        g.setColour (yellow.withAlpha (.7f));
+        juce::ColourGradient inset (juce::Colour (0xff292313), cx-r*.4f, cy-r*.02f,
+                                    juce::Colour (0xff080805), cx+r*.4f, cy+r*.78f, false);
+        g.setGradientFill (inset); g.fillPath (inner);
+        g.setColour (juce::Colour (0xffb08a37).withAlpha (.72f));
         g.strokePath (inner, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colour (0xffffe7a0).withAlpha (.12f));
+        g.drawLine (cx-r*.42f, cy+r*.03f, cx+r*.42f, cy+r*.03f, .8f);
 
         const float angle = start + pos * (end-start);
-        g.setColour (yellow.withAlpha (.25f));
-        g.drawEllipse (cx-r*.83f, cy-r*.83f, r*1.66f, r*1.66f, 2.0f);
-        g.setColour (yellowHot);
-        g.drawLine (cx, cy+r*.10f, cx+std::cos(angle)*r*.54f,
-                    cy+std::sin(angle)*r*.54f, 3.0f);
-        g.setColour (yellow.withAlpha (.9f));
-        g.fillEllipse (cx-2.7f, cy-2.7f, 5.4f, 5.4f);
-        g.setColour (parchment.withAlpha (.7f));
+        // Recessed brass dial track with engraved tick marks.
+        g.setColour (juce::Colour (0xff030302).withAlpha (.9f));
+        g.drawEllipse (cx-r*.83f, cy-r*.83f, r*1.66f, r*1.66f, 4.0f);
+        g.setColour (yellow.withAlpha (.30f));
+        g.drawEllipse (cx-r*.83f, cy-r*.83f, r*1.66f, r*1.66f, 1.0f);
+        for (int tick=0; tick<=10; ++tick)
+        {
+            const float a = start + (end-start) * tick / 10.0f;
+            const float innerR = r*.72f, outerR = r*.80f;
+            g.setColour (tick/10.0f <= pos ? yellowHot.withAlpha (.85f)
+                                            : yellowDim.withAlpha (.58f));
+            g.drawLine (cx+std::cos(a)*innerR, cy+std::sin(a)*innerR,
+                        cx+std::cos(a)*outerR, cy+std::sin(a)*outerR,
+                        tick==0 || tick==10 ? 1.8f : 1.0f);
+        }
+        // The pointer is a raised, tapered brass inlay, not a floating line.
+        juce::Path pointer;
+        const juce::Point<float> tip (cx+std::cos(angle)*r*.57f, cy+std::sin(angle)*r*.57f);
+        const juce::Point<float> base (cx+std::cos(angle)*r*.12f, cy+std::sin(angle)*r*.12f);
+        const juce::Point<float> normal (-std::sin(angle)*r*.035f, std::cos(angle)*r*.035f);
+        pointer.startNewSubPath (base+normal);
+        pointer.lineTo (tip);
+        pointer.lineTo (base-normal);
+        pointer.closeSubPath();
+        g.setColour (juce::Colour (0xff050402).withAlpha (.9f));
+        g.fillPath (pointer, juce::AffineTransform::translation (1.0f, 1.5f));
+        juce::ColourGradient pointerMetal (juce::Colour (0xfffff0a0), base.x, base.y,
+                                           juce::Colour (0xff9b6b13), tip.x, tip.y, false);
+        g.setGradientFill (pointerMetal); g.fillPath (pointer);
+        g.setColour (juce::Colour (0xffffe28a));
+        g.fillEllipse (cx-3.2f, cy-3.2f, 6.4f, 6.4f);
+        g.setColour (juce::Colour (0xff3b290b));
+        g.drawEllipse (cx-3.2f, cy-3.2f, 6.4f, 6.4f, 1.0f);
+        g.setColour (juce::Colour (0xff050402).withAlpha (.85f));
         g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold).withName ("Arial")));
+        g.drawText ("RIP", (int)(cx-r*.26f)+.6f, (int)(cy+r*.46f)+.8f, (int)(r*.52f), 10,
+                    juce::Justification::centred);
+        g.setColour (parchment.withAlpha (.82f));
         g.drawText ("RIP", (int)(cx-r*.26f), (int)(cy+r*.46f), (int)(r*.52f), 10,
                     juce::Justification::centred);
     }
