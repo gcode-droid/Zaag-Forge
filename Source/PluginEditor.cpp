@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "TextureAssets.h"
 #include <cmath>
 
 namespace
@@ -31,6 +32,7 @@ void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alp
     g.fillPath (p, juce::AffineTransform::translation (2.0f, 3.0f));
     g.setColour (juce::Colour (0xff332b18).withAlpha (alpha));
     g.fillPath (p);
+    ZaagTextures::drawInPath (g, p, ZaagTextures::stone(), { x, y, w, h }, .82f);
     g.setColour (yellowDim.withAlpha (alpha * .85f));
     g.strokePath (p, juce::PathStrokeType (1.2f));
     g.setColour (yellow.withAlpha (alpha * .9f));
@@ -77,6 +79,7 @@ public:
         juce::ColourGradient body (juce::Colour (0xff5b4b20), cx-r, top,
                                    juce::Colour (0xff0a0a06), cx+r, cy+r, false);
         g.setGradientFill (body); g.fillPath (tomb);
+        ZaagTextures::drawInPath (g, tomb, ZaagTextures::stone(), { cx-r, top, r*2.0f, r*2.0f }, .88f);
         g.setColour (yellowDim); g.strokePath (tomb, juce::PathStrokeType (2.0f));
         juce::Path inner;
         inner.addRoundedRectangle (cx-r*.49f, cy-r*.04f, r*.98f, r*.83f, 5.0f);
@@ -251,6 +254,9 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                              juce::Colour (0xff050604), W, H, false);
     g.setGradientFill (bg);
     g.fillRect (getLocalBounds());
+    g.setOpacity (.30f);
+    g.drawImage (ZaagTextures::iron(), juce::Rectangle<float> (0.0f, 0.0f, W, H));
+    g.setOpacity (1.0f);
 
     // Stone and oxidised-metal grain: deterministic scratches, pits and dust.
     for (int i = 0; i < 1150; ++i)
@@ -414,6 +420,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         juce::ColourGradient rock (juce::Colour (0xff55482c), x, y,
                                    juce::Colour (0xff100f0a), x+cell, y+h, false);
         g.setGradientFill (rock); g.fillPath (slab);
+        ZaagTextures::drawInPath (g, slab, ZaagTextures::stone(), { x, y, cell, h }, .92f);
         g.setColour (juce::Colour (0xff8a7134).withAlpha (.7f)); g.strokePath (slab, juce::PathStrokeType (2));
         g.setColour (parchment.withAlpha (.12f));
         for (int k=0; k<19; ++k)
