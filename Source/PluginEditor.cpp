@@ -17,6 +17,67 @@ const std::array<const char*, 9> moduleNotes {
     "ATTACK / SUSTAIN / PUNCH", "TONE SHAPING", "DYNAMICS"
 };
 
+void drawRivet (juce::Graphics& g, float x, float y, float r)
+{
+    juce::ColourGradient metal (juce::Colour (0xffd1a94c), x-r, y-r,
+                                juce::Colour (0xff30230b), x+r, y+r, true);
+    g.setGradientFill (metal);
+    g.fillEllipse (x-r, y-r, r*2.0f, r*2.0f);
+    g.setColour (juce::Colour (0xff080704).withAlpha (.85f));
+    g.drawEllipse (x-r, y-r, r*2.0f, r*2.0f, 1.0f);
+    g.setColour (juce::Colour (0xff211806));
+    g.drawLine (x-r*.42f, y, x+r*.42f, y, 1.0f);
+    g.drawLine (x, y-r*.42f, x, y+r*.42f, 1.0f);
+    g.setColour (juce::Colour (0xffffe18a).withAlpha (.48f));
+    g.fillEllipse (x-r*.48f, y-r*.52f, r*.48f, r*.34f);
+}
+
+void drawSkullEmblem (juce::Graphics& g, float cx, float cy, float s, float alpha = 1.0f)
+{
+    const auto bone = juce::Colour (0xffc8b77e).withAlpha (alpha);
+    const auto shadow = juce::Colour (0xff171309).withAlpha (alpha);
+    g.setColour (juce::Colour (0xff020201).withAlpha (alpha));
+    g.fillEllipse (cx-s*.48f+2, cy-s*.43f+3, s*.96f, s*.83f);
+    juce::ColourGradient ivory (juce::Colour (0xffe6d5a0).withAlpha (alpha),
+                                cx-s*.35f, cy-s*.35f,
+                                juce::Colour (0xff77643a).withAlpha (alpha),
+                                cx+s*.35f, cy+s*.43f, false);
+    g.setGradientFill (ivory);
+    g.fillEllipse (cx-s*.43f, cy-s*.43f, s*.86f, s*.76f);
+    juce::Path jaw;
+    jaw.addRoundedRectangle (cx-s*.27f, cy+s*.12f, s*.54f, s*.32f, s*.07f);
+    g.setGradientFill (ivory); g.fillPath (jaw);
+    g.setColour (shadow);
+    g.fillEllipse (cx-s*.30f, cy-s*.06f, s*.22f, s*.22f);
+    g.fillEllipse (cx+s*.08f, cy-s*.06f, s*.22f, s*.22f);
+    juce::Path nose;
+    nose.addTriangle (cx, cy+s*.12f, cx-s*.07f, cy+s*.25f, cx+s*.07f, cy+s*.25f);
+    g.fillPath (nose);
+    g.setColour (juce::Colour (0xff392b13).withAlpha (alpha));
+    g.drawRoundedRectangle (cx-s*.27f, cy+s*.12f, s*.54f, s*.32f, s*.07f, 1.0f);
+    for (int i=0; i<5; ++i)
+    {
+        const float tx = cx-s*.19f+i*s*.095f;
+        g.drawLine (tx, cy+s*.20f, tx, cy+s*.39f, .8f);
+    }
+    g.setColour (bone.withAlpha (.55f));
+    g.drawArc (cx-s*.43f, cy-s*.43f, s*.86f, s*.76f, .2f, 2.8f, 1.0f);
+}
+
+void drawCornerFiligree (juce::Graphics& g, float x, float y, float sx, float sy)
+{
+    juce::Path curl;
+    curl.startNewSubPath (x, y+sy*48.0f);
+    curl.cubicTo (x+sx*2, y+sy*15, x+sx*15, y+sy*2, x+sx*48, y);
+    curl.cubicTo (x+sx*26, y+sy*5, x+sx*18, y+sy*18, x+sx*22, y+sy*25);
+    curl.cubicTo (x+sx*28, y+sy*34, x+sx*39, y+sy*26, x+sx*34, y+sy*19);
+    g.setColour (juce::Colour (0xff9b7727).withAlpha (.82f));
+    g.strokePath (curl, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+    g.setColour (juce::Colour (0xffe0bd61).withAlpha (.36f));
+    g.drawLine (x+sx*5, y+sy*43, x+sx*43, y+sy*5, 1.0f);
+}
+
 void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alpha)
 {
     juce::Path p;
@@ -273,6 +334,14 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff2d2616)); g.drawRect (8, 8, getWidth()-16, getHeight()-16, 5);
     g.setColour (yellowDim.withAlpha (.75f)); g.drawRect (13, 13, getWidth()-26, getHeight()-26, 1);
 
+    // Cast-brass corner hardware and engraved gothic filigree.
+    drawCornerFiligree (g, 18.0f, 18.0f, 1.0f, 1.0f);
+    drawCornerFiligree (g, W-18.0f, 18.0f, -1.0f, 1.0f);
+    drawCornerFiligree (g, 18.0f, H-18.0f, 1.0f, -1.0f);
+    drawCornerFiligree (g, W-18.0f, H-18.0f, -1.0f, -1.0f);
+    drawRivet (25.0f, 25.0f, 5.0f); drawRivet (W-25.0f, 25.0f, 5.0f);
+    drawRivet (25.0f, H-25.0f, 5.0f); drawRivet (W-25.0f, H-25.0f, 5.0f);
+
     // Cemetery panorama behind the upper controls.
     const float headerBottom = H * .205f;
     g.setColour (juce::Colour (0xff080a07)); g.fillRect (juce::Rectangle<float> (14.0f, 14.0f, W-28.0f, headerBottom));
@@ -325,6 +394,12 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", 42, 108, 620, 22, juce::Justification::left);
     g.setColour (yellowDim); g.drawLine (28, 139, W-28, 139, 1.5f);
+
+    // Small bone-and-brass crest between the wordmark and the cemetery keeper.
+    drawSkullEmblem (W*.555f, 82.0f, 48.0f, .88f);
+    g.setColour (yellowDim.withAlpha (.6f));
+    g.drawLine (W*.555f-34.0f, 117.0f, W*.555f-15.0f, 117.0f, 1.0f);
+    g.drawLine (W*.555f+15.0f, 117.0f, W*.555f+34.0f, 117.0f, 1.0f);
 
     // Two central oscilloscope windows, recessed into the metal console.
     const float displayY = H*.385f;
