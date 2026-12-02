@@ -78,6 +78,17 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
     add ("lfo_rate", "LFO RATE", 0.05f, 20.0f, 2.0f, 0.01f);
     add ("lfo_depth", "LFO DEPTH", 0.0f, 1.0f, 0.0f, 0.001f);
     addWave ("lfo_wave", "LFO WAVE");
+    p.push_back (std::make_unique<juce::AudioParameterBool> ("sat_enable", "MULTIBAND SATURATOR", false));
+    const std::array<juce::String, 4> satIds { "sat_low", "sat_lowmid", "sat_highmid", "sat_high" };
+    const std::array<juce::String, 4> satNames { "LOW SAT", "LOW-MID SAT", "HIGH-MID SAT", "HIGH SAT" };
+    juce::StringArray satTypes { "SOFT CLIP", "HARD CLIP", "TUBE", "TAPE", "FOLD", "DIODE" };
+    for (int band = 0; band < 4; ++band)
+    {
+        add (satIds[(size_t) band].toRawUTF8(), satNames[(size_t) band].toRawUTF8(),
+             0.0f, 24.0f, band == 0 ? 5.0f : 3.0f, 0.1f);
+        p.push_back (std::make_unique<juce::AudioParameterChoice> (
+            satIds[(size_t) band] + "_type", satNames[(size_t) band] + " TYPE", satTypes, 0));
+    }
     juce::StringArray targets { "OFF", "PITCH", "DRIVE", "FOLD", "TAIL", "SUB", "TONE" };
     p.push_back (std::make_unique<juce::AudioParameterChoice> ("lfo_target", "LFO TARGET", targets, 0));
     return { p.begin(), p.end() };

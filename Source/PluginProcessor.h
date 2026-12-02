@@ -47,6 +47,8 @@ private:
     static constexpr int visualiserBufferSize = 2048;
     std::array<std::atomic<float>, visualiserBufferSize> visualiserRing {};
     std::atomic<uint64_t> visualiserWriteCount { 0 };
+    std::array<float, 3> satLowpassState {};
+    std::array<float, 3> satCrossoverCoeff {};
 
     float value (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
     float renderSample();

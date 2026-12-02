@@ -35,6 +35,12 @@ private:
     juce::Label title, subtitle, footer;
     juce::TextButton easyButton { "EASY" }, proButton { "PRO" };
     juce::TextButton randomButton { "RANDOM" }, resetButton { "RESET" };
+    juce::ToggleButton multibandToggle { "MB SAT" };
+    std::array<juce::Slider, 4> satDriveSliders;
+    std::array<juce::ComboBox, 4> satTypeBoxes;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 4> satDriveAttachments;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 4> satTypeAttachments;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> satEnableAttachment;
     bool easyMode = true;
     int animationFrame = 0;
     float smoothedOutput = 0.0f;

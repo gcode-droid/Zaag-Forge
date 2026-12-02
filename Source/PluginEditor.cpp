@@ -1486,7 +1486,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Two central oscilloscope windows, recessed into the metal console.
     const float displayY = H*.385f;
-    const float displayH = H*.155f;
+    const float displayH = H*.125f;
     const float leftX = W*.045f, leftW = W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
     auto drawDisplay = [&g, this] (juce::Rectangle<float> r, bool spectrum)
@@ -1661,6 +1661,15 @@ void ZaagForgeAudioProcessorEditor::resized()
     proButton.setBounds((int)W-250,22,72,30);
     randomButton.setBounds((int)W-170,22,78,30);
     resetButton.setBounds((int)W-84,22,62,30);
+    const float displayY = H*.385f, rightX = W*.475f, rightW = W*.405f;
+    multibandToggle.setBounds ((int)(rightX+rightW-92.0f), (int)(displayY-23.0f), 90, 20);
+    const float satY = displayY + H*.125f + 5.0f, satW = rightW / 4.0f;
+    for (int band = 0; band < 4; ++band)
+    {
+        const int bx = (int)(rightX + band * satW);
+        satDriveSliders[(size_t) band].setBounds (bx+5, (int)satY+1, (int)satW-10, 17);
+        satTypeBoxes[(size_t) band].setBounds (bx+8, (int)satY+19, (int)satW-16, 19);
+    }
     title.setBounds(24,20,(int)(W*.46f),82);
     subtitle.setBounds(40,106,(int)(W*.48f),24);
     footer.setBounds(28,(int)H-20,(int)W-56,13);
@@ -1668,5 +1677,11 @@ void ZaagForgeAudioProcessorEditor::resized()
     // Hide legacy module containers; the reference has one continuous console.
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
+    multibandToggle.setVisible (true);
+    for (int band = 0; band < 4; ++band)
+    {
+        satDriveSliders[(size_t) band].setVisible (true);
+        satTypeBoxes[(size_t) band].setVisible (true);
+    }
 }
 
