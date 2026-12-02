@@ -33,8 +33,8 @@ private:
     std::array<juce::GroupComponent, 9> modules;
     std::array<juce::Label, 9> moduleNotes;
     juce::Label title, subtitle, footer;
-    juce::TextButton easyButton { "EASY MODE" }, proButton { "PRO MODE" };
-    juce::TextButton randomButton { "RANDOMIZE" }, resetButton { "RESET ALL" };
+    juce::TextButton easyButton { "EASY" }, proButton { "PRO" };
+    juce::TextButton randomButton { "RANDOM" }, resetButton { "RESET" };
     bool easyMode = true;
     int animationFrame = 0;
     float smoothedOutput = 0.0f;
