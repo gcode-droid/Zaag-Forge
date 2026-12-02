@@ -1118,6 +1118,63 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setGradientFill (cemeteryHaze);
     g.fillRect (juce::Rectangle<float> (14.0f,muralTop,W-28.0f,muralBottom-muralTop));
 
+    // Layered black pine silhouettes establish depth behind the grave markers.
+    // Their broken crowns and uneven branches avoid the repeated "stamp" look.
+    for (int i=0; i<13; ++i)
+    {
+        const float x = W*.035f + (float)((i*149+61) % juce::jmax (1,(int)(W*.92f)));
+        const float baseY = muralTop + 142.0f + (float)((i*23)%48);
+        const float height = 78.0f + (float)((i*41)%94);
+        const float width = 18.0f + (float)(i%4)*5.0f;
+        juce::Path pine;
+        pine.startNewSubPath (x, baseY-height);
+        pine.lineTo (x-width*.19f, baseY-height*.61f);
+        pine.lineTo (x-width*.52f, baseY-height*.47f);
+        pine.lineTo (x-width*.20f, baseY-height*.43f);
+        pine.lineTo (x-width*.68f, baseY-height*.25f);
+        pine.lineTo (x-width*.23f, baseY-height*.29f);
+        pine.lineTo (x-width*.78f, baseY-height*.10f);
+        pine.lineTo (x, baseY-height*.16f);
+        pine.lineTo (x+width*.78f, baseY-height*.10f);
+        pine.lineTo (x+width*.23f, baseY-height*.29f);
+        pine.lineTo (x+width*.68f, baseY-height*.25f);
+        pine.lineTo (x+width*.20f, baseY-height*.43f);
+        pine.lineTo (x+width*.52f, baseY-height*.47f);
+        pine.lineTo (x+width*.19f, baseY-height*.61f);
+        pine.closeSubPath();
+        g.setColour (juce::Colour (0xff010302).withAlpha (.68f+(i%3)*.08f));
+        g.fillPath (pine);
+        g.setColour (juce::Colour (0xff78643a).withAlpha (.10f));
+        g.strokePath (pine, juce::PathStrokeType (.65f));
+    }
+
+    // A broken cemetery wall and distant ironwork create a second, darker horizon.
+    const float wallY = muralTop + 176.0f;
+    juce::Path wall;
+    wall.startNewSubPath (W*.02f, wallY+17.0f);
+    wall.lineTo (W*.13f, wallY+11.0f);
+    wall.lineTo (W*.18f, wallY+15.0f);
+    wall.lineTo (W*.31f, wallY+7.0f);
+    wall.lineTo (W*.40f, wallY+16.0f);
+    wall.lineTo (W*.56f, wallY+9.0f);
+    wall.lineTo (W*.69f, wallY+14.0f);
+    wall.lineTo (W*.83f, wallY+5.0f);
+    wall.lineTo (W*.98f, wallY+13.0f);
+    wall.lineTo (W*.98f, wallY+34.0f);
+    wall.lineTo (W*.02f, wallY+34.0f);
+    wall.closeSubPath();
+    g.setColour (juce::Colour (0xff030403).withAlpha (.82f));
+    g.fillPath (wall);
+    g.setColour (juce::Colour (0xff897348).withAlpha (.14f));
+    g.strokePath (wall, juce::PathStrokeType (1.0f));
+    for (int i=0; i<31; ++i)
+    {
+        const float x = W*.025f + i*(W*.95f/30.0f);
+        const float y = wallY + 18.0f + (float)((i*17)%13);
+        g.setColour (juce::Colour (0xffb49a65).withAlpha (.10f));
+        g.drawLine (x,y,x+3.0f+(i%4)*2.0f,y-1.0f+(i%3),.65f);
+    }
+
     // Broken cloud wisps catch the cold moonlight; each layer fades into soot.
     for (int layer=0; layer<5; ++layer)
     {
@@ -1161,6 +1218,22 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff020302).withAlpha (.72f));
         g.strokePath (spike,juce::PathStrokeType (1.8f));
         g.drawLine (x,fenceY-4.0f,x,fenceY+2.0f,1.4f);
+    }
+
+    // Low, broken fog banks are layered at different depths; the thin highlight
+    // rims make the mist read as damp air instead of flat translucent ovals.
+    for (int i=0; i<11; ++i)
+    {
+        const float x = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float y = muralBottom - 51.0f + (float)((i*17)%31);
+        const float w = W*(.13f+(float)(i%4)*.035f);
+        juce::ColourGradient mist (juce::Colour (0xffb5a078).withAlpha (.065f),
+                                   x,y,juce::Colour (0xff11120d).withAlpha (0.0f),
+                                   x+w,y+7.0f,false);
+        g.setGradientFill (mist);
+        g.fillEllipse (x-w*.35f,y-11.0f,w,27.0f);
+        g.setColour (juce::Colour (0xffd4c49a).withAlpha (.045f));
+        g.drawLine (x-w*.16f,y-2.0f,x+w*.54f,y-4.0f,.8f);
     }
 
     // Ground fog rolls across the lower edge in overlapping, translucent layers.
@@ -1340,10 +1413,13 @@ void ZaagForgeAudioProcessorEditor::resized()
         const float y=slot<4 ? topY : bottomY;
         const float h=slot<4 ? H*.155f : H*.215f;
         const int knobW=(int)(cell*.82f);
-        const int knobH=(int)(h*.78f);
+        // Reserve a clean caption lane below the rotary value readout. The old
+        // 78%-height slider extended its TextBoxBelow into the JUCE caption.
+        const int knobH=(int)(h*.66f);
         const int cx=(int)(x+(cell-knobW)*.5f);
-        const int cy=(int)(y+h*.07f);
-        c.label.setBounds((int)x,(int)(y+h-18),(int)cell,15);
+        const int cy=(int)(y+h*.035f);
+        c.label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
+        c.label.setBounds((int)x,(int)(y+h-17),(int)cell,14);
         c.slider.setBounds(cx,cy,knobW,knobH);
         c.choice.setBounds(cx,cy,knobW,knobH);
     }
@@ -1356,9 +1432,10 @@ void ZaagForgeAudioProcessorEditor::resized()
     {
         auto& c=*controls[(size_t)advanced[(size_t)i]];
         const int x=(int)(35+i*aw);
-        c.label.setBounds(x,(int)stripY,(int)aw-3,15);
-        if(c.isChoice) c.choice.setBounds(x+1,(int)stripY+17,(int)aw-4,(int)stripH-19);
-        else c.slider.setBounds(x+1,(int)stripY+13,(int)aw-4,(int)stripH-13);
+        c.label.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold).withName ("Arial")));
+        c.label.setBounds(x,(int)stripY,(int)aw-3,13);
+        if(c.isChoice) c.choice.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-18);
+        else c.slider.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-16);
     }
 
     easyButton.setBounds((int)W-330,22,72,30);
