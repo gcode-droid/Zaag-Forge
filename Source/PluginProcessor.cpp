@@ -77,6 +77,29 @@ void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
     age = 99.0;
     phase = osc2Phase = tailPhase = subPhase = lfoPhase = 0.0;
     lastOut = 0.0f;
+    visualiserWriteCount.store (0, std::memory_order_relaxed);
+    for (auto& sample : visualiserRing)
+        sample.store (0.0f, std::memory_order_relaxed);
+}
+
+void ZaagForgeAudioProcessor::copyVisualiserData (float* destination, int numSamples) const
+{
+    if (destination == nullptr || numSamples <= 0)
+        return;
+
+    const auto end = visualiserWriteCount.load (std::memory_order_acquire);
+    const auto available = (int) juce::jmin<uint64_t> ((uint64_t) numSamples, end);
+    const auto first = end - (uint64_t) available;
+    const auto padding = numSamples - available;
+
+    for (int i = 0; i < padding; ++i)
+        destination[i] = 0.0f;
+
+    for (int i = 0; i < available; ++i)
+    {
+        const auto index = (first + (uint64_t) i) % (uint64_t) visualiserBufferSize;
+        destination[padding + i] = visualiserRing[(size_t) index].load (std::memory_order_relaxed);
+    }
 }
 
 bool ZaagForgeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -172,6 +195,7 @@ void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     juce::MidiMessage message;
     int eventSample = -1;
     bool hasEvent = iterator.getNextEvent (message, eventSample);
+    auto visualiserWrite = visualiserWriteCount.load (std::memory_order_relaxed);
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
         while (hasEvent && eventSample <= i)
@@ -183,7 +207,12 @@ void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         const float sample = renderSample();
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             buffer.setSample (ch, i, sample);
+
+        visualiserRing[(size_t) (visualiserWrite % (uint64_t) visualiserBufferSize)]
+            .store (sample, std::memory_order_relaxed);
+        ++visualiserWrite;
     }
+    visualiserWriteCount.store (visualiserWrite, std::memory_order_release);
 }
 
 juce::AudioProcessorEditor* ZaagForgeAudioProcessor::createEditor()
