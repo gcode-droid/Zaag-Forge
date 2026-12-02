@@ -982,7 +982,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
             if (i == 0)
             {
                 c.slider.setSliderStyle (juce::Slider::LinearVertical);
-                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 104, 20);
+                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, true, 104, 20);
                 c.slider.setNumDecimalPlacesToDisplay (2);
                 c.slider.textFromValueFunction = [] (double value)
                 {
