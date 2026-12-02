@@ -804,9 +804,12 @@ public:
         g.setColour (juce::Colour (0xff020302).withAlpha (.95f));
         g.drawEllipse (socket.reduced (3.0f), 1.4f);
         g.setColour (juce::Colour (0xffffe2a0).withAlpha (.24f));
-        g.drawArc (socket.getX()+2.0f, socket.getY()+2.0f, socket.getWidth()-4.0f,
-                   socket.getHeight()-4.0f, juce::MathConstants<float>::pi*1.12f,
-                   juce::MathConstants<float>::pi*1.88f, true, 1.0f);
+        juce::Path socketHighlight;
+        socketHighlight.addCentredArc (cx, cy, socket.getWidth()*.5f-2.0f,
+                                       socket.getHeight()*.5f-2.0f, 0.0f,
+                                       juce::MathConstants<float>::pi*1.12f,
+                                       juce::MathConstants<float>::pi*1.88f, true);
+        g.strokePath (socketHighlight, juce::PathStrokeType (1.0f));
         // Engraved index marks are fixed to the socket, not the moving value.
         for (int tick=0; tick<24; ++tick)
         {
