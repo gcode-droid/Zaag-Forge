@@ -17,6 +17,7 @@ private:
     void resetParameters();
     void setEasyMode (bool easy);
     void paintStartup (juce::Graphics&, float width, float height);
+    void mouseUp (const juce::MouseEvent&) override;
 
     ZaagForgeAudioProcessor& processor;
     std::unique_ptr<juce::LookAndFeel> lookAndFeel;
@@ -35,7 +36,7 @@ private:
     std::array<juce::Label, 9> moduleNotes;
     juce::Label title, subtitle, footer;
     juce::TextButton easyButton { "EASY" }, proButton { "PRO" };
-    juce::TextButton aboutButton { "" }, aboutCloseButton { "CLOSE" };
+    juce::TextButton aboutCloseButton { "CLOSE" };
     juce::TextButton randomButton { "RANDOM" }, resetButton { "RESET" };
     juce::ToggleButton multibandToggle { "MB SAT" };
     std::array<juce::Label, 4> satBandLabels;

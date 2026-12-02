@@ -1091,16 +1091,8 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     addAndMakeVisible (easyButton); addAndMakeVisible (proButton);
     addAndMakeVisible (randomButton); addAndMakeVisible (resetButton);
 
-    // The wordmark itself is painted for the gothic typography; this invisible
-    // button provides a reliable mouse target in every VST3 host.
-    aboutButton.setTooltip ("About ZAAG LOOPA");
-    aboutButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-    aboutButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::transparentBlack);
-    aboutButton.setColour (juce::TextButton::textColourOffId, juce::Colours::transparentBlack);
-    aboutButton.setColour (juce::TextButton::textColourOnId, juce::Colours::transparentBlack);
-    aboutButton.onClick = [this] { aboutOpen = !aboutOpen; repaint(); };
-    aboutCloseButton.onClick = [this] { aboutOpen = false; repaint(); };
-    addAndMakeVisible (aboutButton);
+    // The title is custom-painted; a mouse hit-test opens its About plaque.
+    aboutCloseButton.onClick = [this] { aboutOpen = false; aboutCloseButton.setVisible (false); repaint(); };
     addAndMakeVisible (aboutCloseButton);
     setSize (1800, 1020);
     setResizable (true, true);
@@ -1125,7 +1117,6 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
     proButton.setVisible (showUi);
     randomButton.setVisible (showUi && !easy);
     resetButton.setVisible (showUi && !easy);
-    aboutButton.setVisible (showUi);
     aboutCloseButton.setVisible (showUi && aboutOpen);
     footer.setVisible (showUi);
     for (auto& c : controls)
@@ -1232,6 +1223,16 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         satTypeBoxes[(size_t) band].setVisible (showSatControls);
     }
     repaint();
+}
+
+void ZaagForgeAudioProcessorEditor::mouseUp (const juce::MouseEvent& event)
+{
+    if (startupComplete && juce::Rectangle<int> (24, 20, (int)(getWidth()*.46f), 82).contains (event.getPosition()))
+    {
+        aboutOpen = !aboutOpen;
+        aboutCloseButton.setVisible (aboutOpen);
+        repaint();
+    }
 }
 
 void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, float H)
@@ -1710,7 +1711,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Two central oscilloscope windows, recessed into the metal console.
     const float displayY = easyMode ? H*.405f : H*.385f;
-    const float displayH = easyMode ? H*.235f : H*.155f;
+    const float displayH = easyMode ? H*.145f : H*.155f;
     const float leftX = easyMode ? W*.105f : W*.045f;
     const float leftW = easyMode ? W*.79f : W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
@@ -2073,7 +2074,6 @@ void ZaagForgeAudioProcessorEditor::resized()
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
     multibandToggle.setVisible (startupComplete && !easyMode);
-    aboutButton.setVisible (startupComplete);
     easyButton.setVisible (startupComplete);
     proButton.setVisible (startupComplete);
     randomButton.setVisible (startupComplete && !easyMode);
