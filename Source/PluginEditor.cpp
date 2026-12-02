@@ -1400,10 +1400,10 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
         ? .22f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f)/13.0f)) : 0.0f;
     drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, headSnap, shovelAngle, bodyLean, grip);
 
-    // Hard impact: a sharp ground flash, kicked-up soil and long directional debris.
-    if (startupFrame >= 116 && startupFrame <= 150)
+    // Hard impact: the ground flash and debris begin exactly as the blade lands.
+    if (startupFrame >= 128 && startupFrame <= 162)
     {
-        const float age = (startupFrame-116.0f) / 34.0f;
+        const float age = (startupFrame-128.0f) / 34.0f;
         const float impact = 1.0f-age;
         const float cx = W*.5f + 1.45f*50.0f;
         const float cy = H*.755f - 1.45f*2.0f;
