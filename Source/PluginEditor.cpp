@@ -1216,7 +1216,7 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         auto& smoothed = satBandLevels[(size_t) band];
         smoothed += (level - smoothed) * (level > smoothed ? 0.34f : 0.12f);
     }
-    const bool showSatControls = !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    const bool showSatControls = !aboutOpen && !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     for (int band = 0; band < 4; ++band)
     {
         satBandLabels[(size_t) band].setVisible (showSatControls);
@@ -2051,7 +2051,7 @@ void ZaagForgeAudioProcessorEditor::resized()
             (float) (std::log (bin) / std::log (511.0)));
         return rightX + fraction * rightW;
     };
-    const bool satActiveNow = !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    const bool satActiveNow = !aboutOpen && !easyMode && processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     for (int band = 0; band < 4; ++band)
     {
         const float x0 = band == 0 ? rightX : hzToX (edges[(size_t) band]);
@@ -2073,7 +2073,7 @@ void ZaagForgeAudioProcessorEditor::resized()
     // Hide legacy module containers; the reference has one continuous console.
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
-    multibandToggle.setVisible (startupComplete && !easyMode);
+    multibandToggle.setVisible (startupComplete && !aboutOpen && !easyMode);
     easyButton.setVisible (startupComplete && !aboutOpen);
     proButton.setVisible (startupComplete && !aboutOpen);
     randomButton.setVisible (startupComplete && !aboutOpen && !easyMode);
