@@ -1359,11 +1359,11 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
                 destination.push_back ({ std::move (tile), bounds });
         };
 
-        const float margin = W*.035f, gap = W*.012f;
-        const float cell = (W-2.0f*margin-8.0f*gap)/9.0f;
+        const float margin = W*.035f;
+        const float easyGap = W*.018f;
+        const float easyTopCell = (W-2.0f*margin-3.0f*easyGap)/4.0f;
+        const float easyBottomCell = (W-2.0f*margin-4.0f*easyGap)/5.0f;
         const float topY = H*.190f, bottomY = H*.575f;
-        const float easyCell = W*.235f, easyGap = W*.025f;
-        const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
 
         for (int i=0; i<9; ++i)
         {
@@ -2628,11 +2628,11 @@ void ZaagForgeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 void ZaagForgeAudioProcessorEditor::resized()
 {
     const float W=(float)getWidth(), H=(float)getHeight();
-    const float margin=W*.035f, gap=W*.012f;
-    const float cell=(W-2*margin-8*gap)/9.0f;
+    const float margin=W*.035f;
+    const float easyGap=W*.018f;
+    const float easyTopCell=(W-2.0f*margin-3.0f*easyGap)/4.0f;
+    const float easyBottomCell=(W-2.0f*margin-4.0f*easyGap)/5.0f;
     const float topY=H*.190f, bottomY=H*.575f;
-    const float easyCell=W*.235f, easyGap=W*.025f;
-    const float easyStartX=(W-(3.0f*easyCell+2.0f*easyGap))*.5f;
     const std::array<int,9> primary { 5,8,23,24,25,26,27,28,29 };
 
     // The nine hero controls sit directly on the nine tombstone faceplates.
