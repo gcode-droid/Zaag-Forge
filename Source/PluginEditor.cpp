@@ -15,15 +15,15 @@ const std::array<const char*, 9> moduleNames {
     "TRANSIENT DESIGNER", "EQ", "COMPRESSOR"
 };
 const std::array<const char*, 9> moduleNotes {
-    "Core oscillator and kick body",
-    "Pitch drop contour",
-    "Drive and wavefold shaping",
-    "Modulated tearing tail",
-    "Tone shaping foundation",
-    "Sub-frequency generator",
-    "Punch and attack shaping",
-    "Tone / spectral balance",
-    "Master output level"
+    "Oscillator pitch, body and decay",
+    "Pitch-drop envelope control",
+    "Drive and wavefold distortion",
+    "Tail level and FM modulation",
+    "Formant stage — DSP to be added",
+    "Sub oscillator; noise stage planned",
+    "Punch shaping from kick envelope",
+    "Tone low-pass filter",
+    "Master gain; compressor planned"
 };
 class GraveyardLookAndFeel final : public juce::LookAndFeel_V4
 {
@@ -142,7 +142,6 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     {
         modules[i].setText (moduleNames[i]);
         addAndMakeVisible (modules[i]);
-        moduleNotes[i].setText (moduleNotes[i].getText(), juce::dontSendNotification);
         moduleNotes[i].setText (::moduleNotes[i], juce::dontSendNotification);
         moduleNotes[i].setJustificationType (juce::Justification::centred);
         moduleNotes[i].setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
@@ -280,7 +279,7 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle ((float)getWidth()-250.0f, 165.0f, 220.0f, 76.0f, 5.0f, 1.0f);
     g.setColour (acid);
     g.setFont (juce::Font (juce::FontOptions ("Arial", 23.0f, juce::Font::bold)));
-    g.drawFittedText (processor.parameters.getRawParameterValue ("output")->load(), (int)getWidth()-240, 178, 200, 40, juce::Justification::centred, 1);
+    g.drawFittedText (juce::String (processor.parameters.getRawParameterValue ("output")->load(), 1) + " dB", (int)getWidth()-240, 178, 200, 40, juce::Justification::centred, 1);
     g.setColour (acidDim);
     g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f)));
     g.drawText ("OUTPUT LEVEL / dB", getWidth()-240, 216, 200, 16, juce::Justification::centred);
