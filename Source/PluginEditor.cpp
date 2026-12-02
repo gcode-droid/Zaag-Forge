@@ -2065,7 +2065,6 @@ void ZaagForgeAudioProcessorEditor::resized()
         satTypeBoxes[(size_t) band].setVisible (satActiveNow);
     }
     title.setBounds(24,20,(int)(W*.46f),82);
-    aboutButton.setBounds (24, 20, (int)(W*.46f), 82);
     aboutCloseButton.setBounds ((int)(W*.31f+W*.38f-94.0f), (int)(H*.25f+H*.49f-43.0f), 76, 25);
     aboutCloseButton.setVisible (startupComplete && aboutOpen);
     subtitle.setBounds(40,106,(int)(W*.48f),24);
