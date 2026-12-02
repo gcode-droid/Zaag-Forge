@@ -68,6 +68,17 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
     add ("osc2_tune", "OSC 2 TUNE", 0.25f, 8.0f, 2.0f, 0.01f);
     add ("osc2_level", "OSC 2 LEVEL", 0.0f, 1.0f, 0.0f, 0.001f);
     add ("fm_amount", "FM AMOUNT", 0.0f, 8.0f, 0.0f, 0.001f);
+
+    // PRO amplitude envelope and assignable modulation LFO.
+    add ("env_attack", "ENV ATTACK", 0.001f, 2.0f, 0.001f, 0.001f);
+    add ("env_decay", "ENV DECAY", 0.005f, 3.0f, 0.45f, 0.001f);
+    add ("env_sustain", "ENV SUSTAIN", 0.0f, 1.0f, 0.28f, 0.001f);
+    add ("env_release", "ENV RELEASE", 0.005f, 4.0f, 0.16f, 0.001f);
+    add ("lfo_rate", "LFO RATE", 0.05f, 20.0f, 2.0f, 0.01f);
+    add ("lfo_depth", "LFO DEPTH", 0.0f, 1.0f, 0.0f, 0.001f);
+    addWave ("lfo_wave", "LFO WAVE");
+    juce::StringArray targets { "OFF", "PITCH", "DRIVE", "FOLD", "TAIL", "SUB", "TONE" };
+    p.push_back (std::make_unique<juce::AudioParameterChoice> ("lfo_target", "LFO TARGET", targets, 0));
     return { p.begin(), p.end() };
 }
 
@@ -75,7 +86,9 @@ void ZaagForgeAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate;
     age = 99.0;
-    phase = osc2Phase = tailPhase = subPhase = lfoPhase = 0.0;
+    phase = osc2Phase = tailPhase = subPhase = lfoPhase = modulationLfoPhase = 0.0;
+    ampEnvelope.setSampleRate (sr);
+    ampEnvelope.reset();
     lastOut = 0.0f;
     visualiserWriteCount.store (0, std::memory_order_relaxed);
     for (auto& sample : visualiserRing)
@@ -114,19 +127,40 @@ void ZaagForgeAudioProcessor::trigger (int note, float vel)
     velocity = juce::jlimit (0.0f, 1.0f, vel);
     age = 0.0;
     phase = osc2Phase = tailPhase = subPhase = lfoPhase = 0.0;
+    ampEnvelope.noteOn();
 }
 
 float ZaagForgeAudioProcessor::renderSample()
 {
-    const float pitch = value ("pitch");
+    float pitch = value ("pitch");
     const float drop = value ("drop");
     const float punch = value ("punch");
     const float decay = value ("decay");
-    const float tail = value ("tail");
-    const float grit = value ("grit");
-    const float fold = value ("fold");
-    const float sub = value ("sub");
-    const float tone = value ("tone");
+    float tail = value ("tail");
+    float grit = value ("grit");
+    float fold = value ("fold");
+    float sub = value ("sub");
+    float tone = value ("tone");
+
+    // One free-running, assignable LFO. Modulation is applied before the voice DSP.
+    const float lfoRate = value ("lfo_rate");
+    const float lfoDepth = value ("lfo_depth");
+    const int lfoWave = juce::roundToInt (value ("lfo_wave"));
+    const int lfoTarget = juce::roundToInt (value ("lfo_target"));
+    modulationLfoPhase += twoPi * (double) lfoRate / sr;
+    if (modulationLfoPhase >= twoPi)
+        modulationLfoPhase -= twoPi * std::floor (modulationLfoPhase / twoPi);
+    const float lfoValue = oscillatorWave (modulationLfoPhase, lfoWave) * lfoDepth;
+    switch (lfoTarget)
+    {
+        case 1: pitch = juce::jlimit (30.0f, 100.0f, pitch + lfoValue * 12.0f); break;
+        case 2: grit = juce::jlimit (0.0f, 1.0f, grit + lfoValue * 0.5f); break;
+        case 3: fold = juce::jlimit (0.0f, 1.0f, fold + lfoValue * 0.5f); break;
+        case 4: tail = juce::jlimit (0.0f, 1.0f, tail + lfoValue * 0.5f); break;
+        case 5: sub = juce::jlimit (0.0f, 1.0f, sub + lfoValue * 0.5f); break;
+        case 6: tone = juce::jlimit (500.0f, 14000.0f, tone * std::pow (2.0f, lfoValue * 2.0f)); break;
+        default: break;
+    }
     const float outDb = value ("output");
     const int osc1Wave = juce::roundToInt (value ("osc1_wave"));
     const int osc2Wave = juce::roundToInt (value ("osc2_wave"));
@@ -183,8 +217,9 @@ float ZaagForgeAudioProcessor::renderSample()
     const float a = 1.0f - std::exp ((float) (-twoPi * tone / sr));
     lastOut += a * (x - lastOut);
     const float gain = juce::Decibels::decibelsToGain (outDb);
+    const float envelope = ampEnvelope.getNextSample();
     age += 1.0 / sr;
-    return lastOut * gain * velocity * (float) std::exp (-t * 0.15);
+    return lastOut * gain * velocity * envelope * (float) std::exp (-t * 0.15);
 }
 
 void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -196,12 +231,21 @@ void ZaagForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     int eventSample = -1;
     bool hasEvent = iterator.getNextEvent (message, eventSample);
     auto visualiserWrite = visualiserWriteCount.load (std::memory_order_relaxed);
+    juce::ADSR::Parameters envelopeParameters;
+    envelopeParameters.attack = value ("env_attack");
+    envelopeParameters.decay = value ("env_decay");
+    envelopeParameters.sustain = value ("env_sustain");
+    envelopeParameters.release = value ("env_release");
+    ampEnvelope.setParameters (envelopeParameters);
+
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
         while (hasEvent && eventSample <= i)
         {
             if (message.isNoteOn())
                 trigger (message.getNoteNumber(), message.getFloatVelocity());
+            else if (message.isNoteOff())
+                ampEnvelope.noteOff();
             hasEvent = iterator.getNextEvent (message, eventSample);
         }
         const float sample = renderSample();

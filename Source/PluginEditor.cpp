@@ -854,13 +854,16 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     footer.setColour (juce::Label::textColourId, yellowDim);
     addAndMakeVisible (footer);
 
-    const std::array<const char*, 15> ids {
+    const std::array<const char*, 23> ids {
         "pitch", "drop", "punch", "decay", "tail", "grit", "fold", "sub", "tone", "output",
-        "osc1_wave", "osc2_wave", "osc2_tune", "osc2_level", "fm_amount"
+        "osc1_wave", "osc2_wave", "osc2_tune", "osc2_level", "fm_amount",
+        "env_attack", "env_decay", "env_sustain", "env_release",
+        "lfo_rate", "lfo_depth", "lfo_wave", "lfo_target"
     };
-    const std::array<const char*, 15> names {
+    const std::array<const char*, 23> names {
         "PITCH", "DROP", "PUNCH", "DECAY", "TAIL", "DRIVE", "FOLD", "SUB",
-        "TONE", "MASTER", "OSC 1", "OSC 2", "TUNE", "LEVEL", "FM"
+        "TONE", "MASTER", "OSC 1", "OSC 2", "TUNE", "LEVEL", "FM",
+        "A", "D", "S", "R", "LFO RATE", "LFO DEPTH", "LFO WAVE", "LFO TARGET"
     };
     for (size_t i = 0; i < controls.size(); ++i)
     {
@@ -871,12 +874,22 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         c.label.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold).withName ("Arial")));
         c.label.setColour (juce::Label::textColourId, yellowHot);
         addAndMakeVisible (c.label);
-        c.isChoice = (i == 10 || i == 11);
+        c.isChoice = (i == 10 || i == 11 || i == 21 || i == 22);
         c.advanced = (i == 4 || i >= 10);
         if (c.isChoice)
         {
-            c.choice.addItem ("SINE", 1); c.choice.addItem ("SAW", 2);
-            c.choice.addItem ("SQUARE", 3); c.choice.addItem ("TRIANGLE", 4);
+            if (i == 22)
+            {
+                c.choice.addItem ("OFF", 1); c.choice.addItem ("PITCH", 2);
+                c.choice.addItem ("DRIVE", 3); c.choice.addItem ("FOLD", 4);
+                c.choice.addItem ("TAIL", 5); c.choice.addItem ("SUB", 6);
+                c.choice.addItem ("TONE", 7);
+            }
+            else
+            {
+                c.choice.addItem ("SINE", 1); c.choice.addItem ("SAW", 2);
+                c.choice.addItem ("SQUARE", 3); c.choice.addItem ("TRIANGLE", 4);
+            }
             addAndMakeVisible (c.choice);
             c.choiceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
                 (processor.parameters, ids[i], c.choice);
@@ -1245,17 +1258,17 @@ void ZaagForgeAudioProcessorEditor::resized()
         c.choice.setBounds(cx,cy,knobW,knobH);
     }
 
-    // PRO-only synthesis controls live in a compact utility strip, never as extra tombstones.
-    const std::array<int,6> advanced { 4,10,11,12,13,14 };
+    // PRO workbench: existing oscillator/FM controls plus one ADSR and one assignable LFO.
+    const std::array<int,14> advanced { 4,10,11,12,13,14,15,16,17,18,19,20,21,22 };
     const float stripY=H*.855f, stripH=H*.105f;
-    const float aw=(W-70.0f)/6.0f;
-    for (int i=0;i<6;++i)
+    const float aw=(W-70.0f)/14.0f;
+    for (int i=0;i<(int)advanced.size();++i)
     {
         auto& c=*controls[(size_t)advanced[(size_t)i]];
         const int x=(int)(35+i*aw);
-        c.label.setBounds(x,(int)stripY,(int)aw-6,15);
-        if(c.isChoice) c.choice.setBounds(x+2,(int)stripY+17,(int)aw-10,(int)stripH-19);
-        else c.slider.setBounds(x+2,(int)stripY+13,(int)aw-10,(int)stripH-13);
+        c.label.setBounds(x,(int)stripY,(int)aw-3,15);
+        if(c.isChoice) c.choice.setBounds(x+1,(int)stripY+17,(int)aw-4,(int)stripH-19);
+        else c.slider.setBounds(x+1,(int)stripY+13,(int)aw-4,(int)stripH-13);
     }
 
     easyButton.setBounds((int)W-330,22,72,30);

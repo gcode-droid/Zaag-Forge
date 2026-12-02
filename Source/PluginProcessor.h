@@ -40,6 +40,8 @@ private:
     double phase = 0.0, osc2Phase = 0.0, tailPhase = 0.0, subPhase = 0.0, lfoPhase = 0.0;
     float velocity = 1.0f;
     float currentNote = 36.0f;
+    juce::ADSR ampEnvelope;
+    double modulationLfoPhase = 0.0;
     float lastOut = 0.0f;
     juce::Random random;
     static constexpr int visualiserBufferSize = 2048;
