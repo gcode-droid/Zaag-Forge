@@ -1142,16 +1142,18 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     footer.setColour (juce::Label::textColourId, yellowDim);
     addAndMakeVisible (footer);
 
-    const std::array<const char*, 23> ids {
+    const std::array<const char*, 30> ids {
         "pitch", "drop", "punch", "decay", "tail", "grit", "fold", "sub", "tone", "output",
         "osc1_wave", "osc2_wave", "osc2_tune", "osc2_level", "fm_amount",
         "env_attack", "env_decay", "env_sustain", "env_release",
-        "lfo_rate", "lfo_depth", "lfo_wave", "lfo_target"
+        "lfo_rate", "lfo_depth", "lfo_wave", "lfo_target",
+        "reverb", "delay", "crush", "bits", "stutter", "lpf", "hpf"
     };
-    const std::array<const char*, 23> names {
+    const std::array<const char*, 30> names {
         "PITCH", "DROP", "PUNCH", "DECAY", "TAIL", "DRIVE", "FOLD", "SUB",
         "TONE", "MASTER", "OSC 1", "OSC 2", "TUNE", "LEVEL", "FM",
-        "A", "D", "S", "R", "LFO RATE", "LFO DEPTH", "LFO WAVE", "LFO TARGET"
+        "A", "D", "S", "R", "LFO RATE", "LFO DEPTH", "LFO WAVE", "LFO TARGET",
+        "REVERB", "DELAY", "CRUSH", "BITS", "STUTTER", "LPF", "HPF"
     };
     for (size_t i = 0; i < controls.size(); ++i)
     {
@@ -1163,7 +1165,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         c.label.setColour (juce::Label::textColourId, parchment);
         addAndMakeVisible (c.label);
         c.isChoice = (i == 10 || i == 11 || i == 21 || i == 22);
-        c.advanced = (i == 4 || i >= 10);
+        c.advanced = (i != 5 && i != 8 && i < 23);
         if (c.isChoice)
         {
             if (i == 22)
@@ -1365,10 +1367,12 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 
         for (int i=0; i<9; ++i)
         {
-            const float x = mode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
-            const float y = mode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
-            const float cardW = mode ? easyCell : cell;
-            const float cardH = mode ? H*.16f : (i<4 ? H*.145f : H*.215f);
+            const bool topRow = i < 4;
+            const int col = topRow ? i : i-4;
+            const float cardW = topRow ? easyTopCell : easyBottomCell;
+            const float x = margin + col*(cardW+easyGap);
+            const float y = mode ? (topRow ? H*.185f : H*.475f) : (topRow ? topY : bottomY);
+            const float cardH = mode ? (topRow ? H*.215f : H*.235f) : (topRow ? H*.145f : H*.215f);
             addTile ({ x-5.0f, y-5.0f, cardW+10.0f, cardH+28.0f });
         }
 
@@ -2480,26 +2484,29 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     // PRO gets its extra divider and lower workbench floor; EASY stays minimal.
     if (!easyMode)
     {
-        g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.565f, W*.96f, H*.565f, 1);
-        g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f));
-        g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f), 1.0f);
+        g.setColour (yellowDim.withAlpha (.5f)); g.drawLine (W*.04f, H*.645f, W*.96f, H*.645f, 1);
+        g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.655f, W-28.0f, H*.325f));
+        g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.655f, W-28.0f, H*.325f), 1.0f);
     }
 
     // Control captions are rendered by their JUCE Label components only.
     // Drawing a second copy here caused the lower-row lettering to collide.
     const float margin = W*.035f, gap = W*.012f;
-    const float cell = (W-2*margin-8*gap)/9.0f;
     const float topY = H*.190f, bottomY = H*.575f;
-    const float easyCell = W*.235f, easyGap = W*.025f;
-    const float easyStartX = (W-(3.0f*easyCell+2.0f*easyGap))*.5f;
+    const float easyGap = W*.018f;
+    const float easyTopCell = (W-2.0f*margin-3.0f*easyGap)/4.0f;
+    const float easyBottomCell = (W-2.0f*margin-4.0f*easyGap)/5.0f;
     if (!transitionActive)
     {
         for (int i=0; i<9; ++i)
         {
-            const float x = easyMode ? easyStartX+(i%3)*(easyCell+easyGap) : margin+i*(cell+gap);
-            const float y = easyMode ? H*.185f+(i/3)*H*.18f : (i<4 ? topY : bottomY);
-            const float cardW = easyMode ? easyCell : cell;
-            const float h = easyMode ? H*.16f : (i<4 ? H*.145f : H*.215f);
+            const bool topRow = i < 4;
+            const int col = topRow ? i : i-4;
+            const float rowCell = topRow ? easyTopCell : easyBottomCell;
+            const float x = margin + col*(rowCell+easyGap);
+            const float y = easyMode ? (topRow ? H*.185f : H*.475f) : (topRow ? topY : bottomY);
+            const float cardW = easyMode ? rowCell : rowCell;
+            const float h = easyMode ? (topRow ? H*.215f : H*.235f) : (topRow ? H*.145f : H*.215f);
             // Deep shadow and weathered stone slab silhouette behind the JUCE slider.
             juce::Path slab;
             slab.startNewSubPath (x+cardW*.5f, y);
@@ -2626,16 +2633,18 @@ void ZaagForgeAudioProcessorEditor::resized()
     const float topY=H*.190f, bottomY=H*.575f;
     const float easyCell=W*.235f, easyGap=W*.025f;
     const float easyStartX=(W-(3.0f*easyCell+2.0f*easyGap))*.5f;
-    const std::array<int,9> primary { 0,1,2,3,5,6,7,8,9 };
+    const std::array<int,9> primary { 5,8,23,24,25,26,27,28,29 };
 
     // The nine hero controls sit directly on the nine tombstone faceplates.
     for (int slot=0; slot<9; ++slot)
     {
         auto& c=*controls[(size_t)primary[(size_t)slot]];
-        const float x=easyMode ? easyStartX+(slot%3)*(easyCell+easyGap) : margin+slot*(cell+gap);
-        const float cardW=easyMode ? easyCell : cell;
-        const float y=easyMode ? H*.185f+(slot/3)*H*.18f : (slot<4 ? topY : bottomY);
-        const float h=easyMode ? H*.16f : (slot<4 ? H*.145f : H*.215f);
+        const bool topRow = slot < 4;
+        const int col = topRow ? slot : slot-4;
+        const float cardW = topRow ? easyTopCell : easyBottomCell;
+        const float x = margin + col*(cardW+easyGap);
+        const float y = easyMode ? (topRow ? H*.185f : H*.475f) : (topRow ? topY : bottomY);
+        const float h = easyMode ? (topRow ? H*.215f : H*.235f) : (topRow ? H*.145f : H*.215f);
         const int knobW=(int)(cardW*.82f);
         // Reserve a clean caption lane below the rotary value readout.
         const int knobH=(int)(h*.66f);
@@ -2659,17 +2668,22 @@ void ZaagForgeAudioProcessorEditor::resized()
     }
 
     // PRO workbench: existing oscillator/FM controls plus one ADSR and one assignable LFO.
-    const std::array<int,14> advanced { 4,10,11,12,13,14,15,16,17,18,19,20,21,22 };
-    const float stripY=H*.855f, stripH=H*.105f;
-    const float aw=(W-70.0f)/14.0f;
+    const std::array<int,21> advanced { 0,1,2,3,4,6,7,9,10,11,12,13,14,15,16,17,18,19,20,21,22 };
+    const float stripH=H*.115f;
+    const float aw=(W-70.0f)/11.0f;
     for (int i=0;i<(int)advanced.size();++i)
     {
         auto& c=*controls[(size_t)advanced[(size_t)i]];
-        const int x=(int)(35+i*aw);
-        c.label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (12.0f));
-        c.label.setBounds(x,(int)stripY,(int)aw-3,15);
-        if(c.isChoice) c.choice.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-18);
-        else c.slider.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-16);
+        const int row = i < 11 ? 0 : 1;
+        const int col = row == 0 ? i : i-11;
+        const float rowWidth = row == 0 ? 11.0f : 10.0f;
+        const float cellW = (W-70.0f)/rowWidth;
+        const int x=(int)(35+col*cellW);
+        const int y=(int)(H*(row == 0 ? .665f : .815f));
+        c.label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (11.0f));
+        c.label.setBounds(x,y,(int)cellW-3,14);
+        if(c.isChoice) c.choice.setBounds(x+1,y+15,(int)cellW-4,(int)stripH-15);
+        else c.slider.setBounds(x+1,y+15,(int)cellW-4,(int)stripH-15);
     }
 
     easyButton.setBounds((int)W-330,22,72,30);
