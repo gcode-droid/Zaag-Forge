@@ -78,6 +78,74 @@ void drawCornerFiligree (juce::Graphics& g, float x, float y, float sx, float sy
     g.drawLine (x+sx*5, y+sy*43, x+sx*43, y+sy*5, 1.0f);
 }
 
+
+void drawSpiderWeb (juce::Graphics& g, float ox, float oy, float radius, float sx, float sy)
+{
+    const auto thread = juce::Colour (0xffb49a59).withAlpha (.30f);
+    const auto highlight = juce::Colour (0xffe5d29a).withAlpha (.13f);
+    for (int spoke = 0; spoke < 7; ++spoke)
+    {
+        const float a = -juce::MathConstants<float>::halfPi
+                      + juce::MathConstants<float>::twoPi * spoke / 7.0f;
+        const float ex = ox + std::cos (a) * radius * sx;
+        const float ey = oy + std::sin (a) * radius * sy;
+        g.setColour (thread);
+        g.drawLine (ox, oy, ex, ey, .65f);
+        g.setColour (highlight);
+        g.drawLine (ox+.7f, oy+.7f, ex, ey, .35f);
+    }
+    for (int ring = 1; ring <= 4; ++ring)
+    {
+        const float t = ring / 5.0f;
+        juce::Path strand;
+        for (int spoke = 0; spoke < 7; ++spoke)
+        {
+            const float a0 = -juce::MathConstants<float>::halfPi
+                           + juce::MathConstants<float>::twoPi * spoke / 7.0f;
+            const float a1 = -juce::MathConstants<float>::halfPi
+                           + juce::MathConstants<float>::twoPi * (spoke+1) / 7.0f;
+            const float r0 = radius * t;
+            const float r1 = radius * t;
+            const float x0 = ox + std::cos (a0) * r0 * sx;
+            const float y0 = oy + std::sin (a0) * r0 * sy;
+            const float x1 = ox + std::cos (a1) * r1 * sx;
+            const float y1 = oy + std::sin (a1) * r1 * sy;
+            const float am = (a0+a1)*.5f;
+            const float bow = radius * t * .10f;
+            const float mx = ox + std::cos (am) * (r0+bow) * sx;
+            const float my = oy + std::sin (am) * (r0+bow) * sy;
+            strand.startNewSubPath (x0,y0);
+            strand.quadraticTo (mx,my,x1,y1);
+        }
+        g.setColour (thread.withAlpha (.9f-ring*.12f));
+        g.strokePath (strand, juce::PathStrokeType (.65f));
+    }
+    g.setColour (juce::Colour (0xffd2bd83).withAlpha (.25f));
+    g.fillEllipse (ox-1.4f, oy-1.4f, 2.8f, 2.8f);
+}
+
+void drawStoneCrack (juce::Graphics& g, float x, float y, float scale, bool mirror)
+{
+    const float dir = mirror ? -1.0f : 1.0f;
+    juce::Path crack;
+    crack.startNewSubPath (x, y);
+    crack.lineTo (x+dir*scale*.18f, y+scale*.19f);
+    crack.lineTo (x+dir*scale*.11f, y+scale*.34f);
+    crack.lineTo (x+dir*scale*.31f, y+scale*.48f);
+    crack.lineTo (x+dir*scale*.27f, y+scale*.68f);
+    crack.lineTo (x+dir*scale*.44f, y+scale*.83f);
+    g.setColour (juce::Colour (0xff030302).withAlpha (.88f));
+    g.strokePath (crack, juce::PathStrokeType (1.8f));
+    g.setColour (juce::Colour (0xffb49a59).withAlpha (.30f));
+    g.strokePath (crack, juce::PathStrokeType (.55f));
+    juce::Path branch;
+    branch.startNewSubPath (x+dir*scale*.11f, y+scale*.34f);
+    branch.lineTo (x-dir*scale*.04f, y+scale*.43f);
+    branch.lineTo (x-dir*scale*.09f, y+scale*.58f);
+    g.setColour (juce::Colour (0xff030302).withAlpha (.72f));
+    g.strokePath (branch, juce::PathStrokeType (1.0f));
+}
+
 void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alpha)
 {
     juce::Path p;
@@ -543,6 +611,23 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     drawRivet (g, 25.0f, 25.0f, 5.0f); drawRivet (g, W-25.0f, 25.0f, 5.0f);
     drawRivet (g, 25.0f, H-25.0f, 5.0f); drawRivet (g, W-25.0f, H-25.0f, 5.0f);
 
+    // Fine, aged cobwebs caught in the unused corners of the console frame.
+    drawSpiderWeb (g, 20.0f, 151.0f, 76.0f, 1.0f, 1.0f);
+    drawSpiderWeb (g, W-20.0f, 151.0f, 76.0f, -1.0f, 1.0f);
+    drawSpiderWeb (g, 20.0f, H-22.0f, 58.0f, 1.0f, -1.0f);
+    drawSpiderWeb (g, W-20.0f, H-22.0f, 58.0f, -1.0f, -1.0f);
+
+    // Oxidation blooms around the exposed brass frame, deterministic per repaint.
+    for (int i=0; i<34; ++i)
+    {
+        const float px = 34.0f + (float)((i*197) % juce::jmax (1, getWidth()-68));
+        const float py = (i%2==0 ? 15.0f : H-16.0f) + (float)((i*13)%5-2);
+        g.setColour (juce::Colour (0xff704019).withAlpha (.18f));
+        g.fillEllipse (px,py,2.0f+(i%4),1.0f+(i%3));
+        g.setColour (juce::Colour (0xffc18a36).withAlpha (.10f));
+        g.drawLine (px-2.0f,py+1.0f,px+3.0f,py-1.0f,.55f);
+    }
+
     // Cemetery panorama behind the upper controls.
     const float headerBottom = H * .205f;
     g.setColour (juce::Colour (0xff080a07)); g.fillRect (juce::Rectangle<float> (14.0f, 14.0f, W-28.0f, headerBottom));
@@ -714,6 +799,12 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (yellowDim.withAlpha (.8f));
         g.drawLine (x+cell*.5f,y+h*.09f,x+cell*.5f,y+h*.28f,1.4f);
         g.drawLine (x+cell*.39f,y+h*.16f,x+cell*.61f,y+h*.16f,1.4f);
+        // Hairline fractures emerge from the weathered outer shoulders.
+        if (i==0 || i==3 || i==5 || i==8)
+        {
+            drawStoneCrack (g, x+cell*.17f, y+h*.30f, h*.36f, i==3 || i==8);
+            drawStoneCrack (g, x+cell*.83f, y+h*.52f, h*.24f, i==0 || i==5);
+        }
         g.setColour (yellowHot);
         g.drawText (labels[(size_t)i], (int)x, (int)(y+h-18), (int)cell, 15, juce::Justification::centred);
     }
