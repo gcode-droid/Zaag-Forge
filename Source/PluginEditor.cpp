@@ -156,7 +156,7 @@ void drawStoneCrack (juce::Graphics& g, float x, float y, float scale, bool mirr
 
 
 void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float nod,
-                     float shovelAngle = 0.0f, float bodyLean = 0.0f)
+                     float shovelAngle = 0.0f, float bodyLean = 0.0f, float grip = 1.0f)
 {
     const auto black = juce::Colour (0xff030403);
     const auto cloth = juce::Colour (0xff11120f);
@@ -230,12 +230,32 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.setColour (black);
     g.drawLine (cx, groundY-s*104, cx-s*3, groundY-s*9, s*3.0f);
 
-    // One gloved hand grips the shovel shaft.
+    // The keeper deliberately reaches for the shaft, closes his fist, then
+    // locks both wrist and fingers before the overhead strike.
+    const float handX = juce::jmap (juce::jlimit (0.0f, 1.0f, grip), cx+s*72.0f, cx+s*47.0f);
+    const float handY = juce::jmap (juce::jlimit (0.0f, 1.0f, grip), groundY-s*82.0f, groundY-s*95.0f);
+    juce::Path cuff;
+    cuff.addRoundedRectangle (handX-s*11.0f, handY-s*6.0f, s*22.0f, s*18.0f, s*4.0f);
+    g.setColour (juce::Colour (0xff070806)); g.fillPath (cuff);
+    g.setColour (clothHi.withAlpha (.62f));
+    g.strokePath (cuff, juce::PathStrokeType (s*.8f));
     juce::Path glove;
-    glove.addRoundedRectangle (cx+s*38, groundY-s*105, s*18, s*21, s*5);
+    glove.addRoundedRectangle (handX-s*8.5f, handY-s*5.0f, s*17.0f, s*15.0f, s*4.0f);
     g.setColour (juce::Colour (0xff090a08)); g.fillPath (glove);
-    g.setColour (clothHi.withAlpha (.55f));
-    g.drawLine (cx+s*42, groundY-s*101, cx+s*51, groundY-s*91, s*.8f);
+    g.setColour (juce::Colour (0xff38382f).withAlpha (.8f));
+    for (int finger=0; finger<4; ++finger)
+    {
+        const float spread = (1.0f-grip) * (finger-1.5f) * s*2.1f;
+        const float fx = handX-s*5.2f+finger*s*3.45f+spread;
+        juce::Path knuckle;
+        knuckle.startNewSubPath (fx, handY-s*2.5f);
+        knuckle.quadraticTo (fx+s*.3f, handY+s*(1.0f+grip*1.6f),
+                             fx+s*.5f, handY+s*4.0f);
+        g.strokePath (knuckle, juce::PathStrokeType (s*1.7f,
+            juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    g.setColour (juce::Colour (0xffa58b56).withAlpha (.24f*grip));
+    g.drawLine (handX-s*5.0f, handY-s*3.0f, handX+s*5.0f, handY-s*3.0f, s*.7f);
 
     // Head assembly pivots at the collar, giving the nod a real hinge point.
     const float pivotY = groundY-s*116;
@@ -848,21 +868,12 @@ public:
                         cx+std::cos(a)*outerR, cy+std::sin(a)*outerR,
                         tick==0 || tick==10 ? 1.8f : 1.0f);
         }
-        // A living ritual arc follows the current value; while dragged, a second
-        // ember sweeps around the dial like a disturbed warding seal.
+        // A single restrained value arc; no secondary sweep while dragging.
         juce::Path valueArc;
         valueArc.addCentredArc (cx, cy, r*1.045f, r*1.045f, 0.0f,
                                 start, start + (end-start)*pos, true);
         g.setColour (yellow.withAlpha (.18f + pulse*.10f));
         g.strokePath (valueArc, juce::PathStrokeType (hot ? 3.0f : 1.7f));
-        if (hot)
-        {
-            const float sweep = (float) std::fmod (clock * 1.35, juce::MathConstants<float>::twoPi);
-            juce::Path emberArc;
-            emberArc.addCentredArc (cx, cy, r*1.12f, r*1.12f, 0.0f, sweep, sweep+1.05f, true);
-            g.setColour (yellowHot.withAlpha (.25f + pulse*.35f));
-            g.strokePath (emberArc, juce::PathStrokeType (2.2f));
-        }
 
         // The pointer is a raised, tapered brass inlay, not a floating line.
         juce::Path pointer;
@@ -1190,8 +1201,8 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
     proButton.setToggleState (!easy, juce::dontSendNotification);
     easyButton.setVisible (showControls);
     proButton.setVisible (showControls);
-    randomButton.setVisible (showControls && !easy);
-    resetButton.setVisible (showControls && !easy);
+    randomButton.setVisible (showControls);
+    resetButton.setVisible (showControls);
     aboutCloseButton.setVisible (showUi && aboutOpen);
     footer.setVisible (showControls);
     for (auto& c : controls)
@@ -1325,20 +1336,31 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     g.setGradientFill (moonGlow);
     g.fillEllipse (W*.5f-290.0f, H*.04f, 580.0f, 580.0f);
 
-    // Distant headstones, iron fence and drifting ground mist establish the scene.
-    for (int i=0; i<17; ++i)
+    // A real burial ground, not a picket silhouette: leaning headstones,
+    // a ruined family vault and a weather-eaten cross break the horizon.
+    for (int i=0; i<15; ++i)
     {
-        const float x = W*.06f + (float)((i*173) % juce::jmax (1, (int)(W*.88f)));
-        const float h = H*(.055f + (float)((i*31)%50)/1000.0f);
-        drawGrave (g, x, H*.72f-h, 25.0f+(i%4)*5.0f, h, .28f);
+        const float x = W*.035f + (float)((i*197+41) % juce::jmax (1, (int)(W*.91f)));
+        const float h = H*(.045f + (float)((i*37)%57)/1000.0f);
+        const float w = 17.0f + (float)(i%4)*5.0f;
+        drawGrave (g, x, H*.755f-h, w, h, (i%2==0 ? -.16f : .23f));
     }
-    g.setColour (juce::Colour (0xff020302).withAlpha (.9f));
-    g.drawLine (W*.04f, H*.76f, W*.96f, H*.76f, 4.0f);
-    for (int i=0; i<51; ++i)
-    {
-        const float x = W*.04f + i*(W*.92f/50.0f);
-        g.drawLine (x, H*.76f, x, H*.72f-(i%4)*3.0f, 1.7f);
-    }
+    const float vaultX = W*.69f, vaultY = H*.755f;
+    juce::Path vault;
+    vault.startNewSubPath (vaultX-76.0f,vaultY);
+    vault.lineTo (vaultX-70.0f,vaultY-68.0f);
+    vault.quadraticTo (vaultX,vaultY-105.0f,vaultX+70.0f,vaultY-68.0f);
+    vault.lineTo (vaultX+76.0f,vaultY);
+    vault.closeSubPath();
+    g.setColour (juce::Colour (0xff030403).withAlpha (.88f)); g.fillPath (vault);
+    g.setColour (yellowDim.withAlpha (.28f)); g.strokePath (vault,juce::PathStrokeType (2.0f));
+    juce::Path vaultDoor;
+    vaultDoor.addEllipse (vaultX-25.0f,vaultY-62.0f,50.0f,67.0f);
+    g.setColour (juce::Colour (0xff010201)); g.fillPath (vaultDoor);
+    g.setColour (juce::Colour (0xff8a7444).withAlpha (.24f));
+    g.drawEllipse (vaultX-25.0f,vaultY-62.0f,50.0f,67.0f,1.4f);
+    g.drawLine (vaultX,vaultY-98.0f,vaultX,vaultY-116.0f,3.0f);
+    g.drawLine (vaultX-8.0f,vaultY-109.0f,vaultX+8.0f,vaultY-109.0f,3.0f);
     for (int i=0; i<8; ++i)
     {
         const float x = std::fmod ((float)(i*251) + startupFrame*(.7f+i*.08f), W);
@@ -1360,20 +1382,23 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
                 (int)(H*.19f), (int)W, 22, juce::Justification::centred);
 
     const float progress = juce::jlimit (0.0f, 1.0f, startupFrame / 96.0f);
-    const float windUp = juce::jlimit (0.0f, 1.0f, (startupFrame-100.0f) / 12.0f);
-    const float slam = juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f) / 5.0f);
-    const float settle = juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f) / 22.0f);
+    const float reach = juce::jlimit (0.0f, 1.0f, (startupFrame-96.0f) / 8.0f);
+    const float closeFist = juce::jlimit (0.0f, 1.0f, (startupFrame-104.0f) / 5.0f);
+    const float grip = reach * closeFist;
+    const float windUp = juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f) / 12.0f);
+    const float slam = juce::jlimit (0.0f, 1.0f, (startupFrame-124.0f) / 5.0f);
+    const float settle = juce::jlimit (0.0f, 1.0f, (startupFrame-140.0f) / 22.0f);
     const float slamEase = slam*slam*(3.0f-2.0f*slam);
-    const float shovelAngle = startupFrame < 100 ? 1.35f
-        : (startupFrame < 112 ? juce::jmap (windUp, 1.35f, 1.48f)
-        : (startupFrame < 117 ? juce::jmap (slamEase, 1.48f, .02f)
-        : (startupFrame < 128 ? .02f : juce::jmap (settle, .02f, 0.0f))));
-    const float impactPulse = startupFrame >= 117 && startupFrame <= 130
-        ? 1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-117.0f)/13.0f) : 0.0f;
-    const float bodyLean = .17f * impactPulse - (startupFrame >= 117 && startupFrame < 122 ? .045f : 0.0f);
-    const float headSnap = startupFrame >= 117 && startupFrame <= 130
-        ? .22f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-117.0f)/13.0f)) : 0.0f;
-    drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, headSnap, shovelAngle, bodyLean);
+    const float shovelAngle = startupFrame < 112 ? 1.35f
+        : (startupFrame < 124 ? juce::jmap (windUp, 1.35f, 1.48f)
+        : (startupFrame < 129 ? juce::jmap (slamEase, 1.48f, .02f)
+        : (startupFrame < 140 ? .02f : juce::jmap (settle, .02f, 0.0f))));
+    const float impactPulse = startupFrame >= 128 && startupFrame <= 141
+        ? 1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f)/13.0f) : 0.0f;
+    const float bodyLean = .17f * impactPulse - (startupFrame >= 128 && startupFrame < 133 ? .045f : 0.0f);
+    const float headSnap = startupFrame >= 128 && startupFrame <= 141
+        ? .22f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f)/13.0f)) : 0.0f;
+    drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, headSnap, shovelAngle, bodyLean, grip);
 
     // Hard impact: a sharp ground flash, kicked-up soil and long directional debris.
     if (startupFrame >= 116 && startupFrame <= 150)
@@ -1422,7 +1447,10 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
     const int percent = (int) std::round (progress*100.0f);
     const juce::String status = startupFrame < 96 ? "RAISING THE DEAD..."
-        : (startupFrame < 112 ? "THE KEEPER TAKES AIM..." : (startupFrame < 128 ? "BACK TO THE EARTH!" : (startupFrame < 180 ? "THE GRAVE IS SEALED" : "READY")));
+        : (startupFrame < 109 ? "THE KEEPER GRIPS THE SHAFT..."
+        : (startupFrame < 124 ? "THE KEEPER TAKES AIM..."
+        : (startupFrame < 129 ? "BACK TO THE EARTH!"
+        : (startupFrame < 162 ? "THE GRAVE IS SEALED" : "READY"))));
     g.drawText (status + "   " + juce::String (percent) + "%", 0,
                 (int)barY+28, (int)W, 22, juce::Justification::centred);
     g.setColour (yellowDim.withAlpha (.65f));
@@ -1524,21 +1552,32 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setGradientFill (moon); g.fillEllipse (W*.64f, -48, 270, 270);
     g.setColour (juce::Colour (0xffd4b65a).withAlpha (.14f)); g.fillEllipse (W*.675f, -22, 205, 205);
 
-    // Distant crooked graveyard silhouettes.
-    for (int i = 0; i < 43; ++i)
+    // The header horizon is built from readable cemetery forms: uneven
+    // headstones, a chapel roofline and a distant broken angel monument.
+    for (int i = 0; i < 17; ++i)
     {
-        const float x = W*.27f + i * (W*.69f/43.0f);
-        const float gh = 30.0f + (float)((i*37)%64);
-        juce::Path grave;
-        grave.startNewSubPath (x+10, headerBottom-gh);
-        grave.lineTo (x+2, headerBottom-gh+10);
-        grave.lineTo (x+3, headerBottom-3);
-        grave.lineTo (x+19, headerBottom-3);
-        grave.lineTo (x+18, headerBottom-gh+10);
-        grave.closeSubPath();
-        g.setColour (juce::Colour (0xff020302).withAlpha (.92f)); g.fillPath (grave);
-        g.setColour (yellowDim.withAlpha (.17f)); g.strokePath (grave, juce::PathStrokeType (1));
+        const float x = W*.24f + (float)((i*137+29) % juce::jmax (1,(int)(W*.70f)));
+        const float gh = 22.0f + (float)((i*31)%39);
+        const float gw = 12.0f + (float)(i%4)*4.0f;
+        drawGrave (g, x, headerBottom-gh-3.0f, gw, gh, (i%2==0 ? -.18f : .16f));
     }
+    const float chapelX = W*.73f, chapelBase = headerBottom-3.0f;
+    juce::Path chapel;
+    chapel.startNewSubPath (chapelX-55.0f,chapelBase);
+    chapel.lineTo (chapelX-51.0f,chapelBase-38.0f);
+    chapel.lineTo (chapelX,chapelBase-67.0f);
+    chapel.lineTo (chapelX+52.0f,chapelBase-38.0f);
+    chapel.lineTo (chapelX+57.0f,chapelBase);
+    chapel.closeSubPath();
+    g.setColour (juce::Colour (0xff020302).withAlpha (.94f)); g.fillPath (chapel);
+    g.setColour (yellowDim.withAlpha (.20f)); g.strokePath (chapel,juce::PathStrokeType (1.2f));
+    g.setColour (juce::Colour (0xff010201));
+    g.fillRoundedRectangle (chapelX-14.0f,chapelBase-38.0f,28.0f,39.0f,13.0f);
+    g.setColour (yellowDim.withAlpha (.18f));
+    g.drawRoundedRectangle (chapelX-14.0f,chapelBase-38.0f,28.0f,39.0f,13.0f,1.0f);
+    g.setColour (juce::Colour (0xff010201));
+    g.drawLine (chapelX,chapelBase-69.0f,chapelX,chapelBase-91.0f,2.4f);
+    g.drawLine (chapelX-7.0f,chapelBase-83.0f,chapelX+7.0f,chapelBase-83.0f,2.4f);
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
     // A deeper cemetery mural continues behind the controls: distant stonework,
@@ -1667,34 +1706,69 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         }
     }
 
-    // Layered black pine silhouettes establish depth behind the grave markers.
-    // Their broken crowns and uneven branches avoid the repeated "stamp" look.
-    for (int i=0; i<13; ++i)
+    // A ruined Gothic mausoleum anchors the cemetery instead of a row of
+    // tree-like spikes. Its broken pediment, blind arch and cracked masonry
+    // sit deep in the fog so the control surface remains the visual priority.
+    const float cryptX = W*.405f, cryptBase = muralTop+207.0f;
+    juce::Path cryptBody;
+    cryptBody.startNewSubPath (cryptX-105.0f,cryptBase);
+    cryptBody.lineTo (cryptX-98.0f,cryptBase-104.0f);
+    cryptBody.lineTo (cryptX-73.0f,cryptBase-104.0f);
+    cryptBody.lineTo (cryptX-73.0f,cryptBase-118.0f);
+    cryptBody.lineTo (cryptX-48.0f,cryptBase-112.0f);
+    cryptBody.lineTo (cryptX-17.0f,cryptBase-131.0f);
+    cryptBody.lineTo (cryptX+8.0f,cryptBase-119.0f);
+    cryptBody.lineTo (cryptX+31.0f,cryptBase-128.0f);
+    cryptBody.lineTo (cryptX+63.0f,cryptBase-108.0f);
+    cryptBody.lineTo (cryptX+92.0f,cryptBase-108.0f);
+    cryptBody.lineTo (cryptX+105.0f,cryptBase);
+    cryptBody.closeSubPath();
+    g.setColour (juce::Colour (0xff030403).withAlpha (.88f)); g.fillPath (cryptBody);
+    g.setColour (juce::Colour (0xff8c784d).withAlpha (.17f));
+    g.strokePath (cryptBody,juce::PathStrokeType (1.3f));
+    juce::Path cryptArch;
+    cryptArch.startNewSubPath (cryptX-39.0f,cryptBase);
+    cryptArch.lineTo (cryptX-39.0f,cryptBase-66.0f);
+    cryptArch.cubicTo (cryptX-39.0f,cryptBase-101.0f,cryptX+39.0f,cryptBase-101.0f,cryptX+39.0f,cryptBase-66.0f);
+    cryptArch.lineTo (cryptX+39.0f,cryptBase);
+    cryptArch.closeSubPath();
+    g.setColour (juce::Colour (0xff010201)); g.fillPath (cryptArch);
+    g.setColour (juce::Colour (0xff947b4a).withAlpha (.22f));
+    g.strokePath (cryptArch,juce::PathStrokeType (2.0f));
+    for (int col=-1; col<=1; col+=2)
     {
-        const float x = W*.035f + (float)((i*149+61) % juce::jmax (1,(int)(W*.92f)));
-        const float baseY = muralTop + 142.0f + (float)((i*23)%48);
-        const float height = 78.0f + (float)((i*41)%94);
-        const float width = 18.0f + (float)(i%4)*5.0f;
-        juce::Path pine;
-        pine.startNewSubPath (x, baseY-height);
-        pine.lineTo (x-width*.19f, baseY-height*.61f);
-        pine.lineTo (x-width*.52f, baseY-height*.47f);
-        pine.lineTo (x-width*.20f, baseY-height*.43f);
-        pine.lineTo (x-width*.68f, baseY-height*.25f);
-        pine.lineTo (x-width*.23f, baseY-height*.29f);
-        pine.lineTo (x-width*.78f, baseY-height*.10f);
-        pine.lineTo (x, baseY-height*.16f);
-        pine.lineTo (x+width*.78f, baseY-height*.10f);
-        pine.lineTo (x+width*.23f, baseY-height*.29f);
-        pine.lineTo (x+width*.68f, baseY-height*.25f);
-        pine.lineTo (x+width*.20f, baseY-height*.43f);
-        pine.lineTo (x+width*.52f, baseY-height*.47f);
-        pine.lineTo (x+width*.19f, baseY-height*.61f);
-        pine.closeSubPath();
-        g.setColour (juce::Colour (0xff010302).withAlpha (.68f+(i%3)*.08f));
-        g.fillPath (pine);
-        g.setColour (juce::Colour (0xff78643a).withAlpha (.10f));
-        g.strokePath (pine, juce::PathStrokeType (.65f));
+        const float px=cryptX+col*62.0f;
+        g.setColour (juce::Colour (0xff171810).withAlpha (.95f));
+        g.fillRoundedRectangle (px-7.0f,cryptBase-92.0f,14.0f,92.0f,2.0f);
+        g.setColour (juce::Colour (0xff9b8554).withAlpha (.18f));
+        g.drawLine (px-5.0f,cryptBase-88.0f,px-5.0f,cryptBase-5.0f,1.0f);
+        g.drawLine (px-11.0f,cryptBase-91.0f,px+11.0f,cryptBase-91.0f,2.0f);
+    }
+    drawStoneCrack (g,cryptX-72.0f,cryptBase-104.0f,68.0f,true);
+    drawStoneCrack (g,cryptX+76.0f,cryptBase-93.0f,58.0f,false);
+    // Small broken crosses and leaning slabs silhouette the nearer graves.
+    for (int i=0;i<7;++i)
+    {
+        const float x=W*.10f+(float)i*W*.125f;
+        const float y=muralTop+183.0f+(float)((i*17)%18);
+        const float lean=(i%2==0 ? -.12f : .10f);
+        juce::Path cross;
+        cross.startNewSubPath (x-4.0f,y);
+        cross.lineTo (x+4.0f,y);
+        cross.lineTo (x+4.0f,y-23.0f);
+        cross.lineTo (x+13.0f,y-23.0f);
+        cross.lineTo (x+13.0f,y-30.0f);
+        cross.lineTo (x+4.0f,y-30.0f);
+        cross.lineTo (x+4.0f,y-42.0f);
+        cross.lineTo (x-4.0f,y-42.0f);
+        cross.lineTo (x-4.0f,y-30.0f);
+        cross.lineTo (x-13.0f,y-30.0f);
+        cross.lineTo (x-13.0f,y-23.0f);
+        cross.lineTo (x-4.0f,y-23.0f);
+        cross.closeSubPath();
+        cross.applyTransform (juce::AffineTransform::rotation (lean,x,y));
+        g.setColour (juce::Colour (0xff020302).withAlpha (.74f)); g.fillPath (cross);
+        g.setColour (yellowDim.withAlpha (.16f)); g.strokePath (cross,juce::PathStrokeType (.8f));
     }
 
     // A broken cemetery wall and distant ironwork create a second, darker horizon.
@@ -1750,23 +1824,24 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         drawGrave (g,x,y,w,h,.22f+(float)(i%4)*.035f);
     }
 
-    // A crooked iron fence recedes into the fog along the cemetery ridge.
-    const float fenceY = muralBottom - 16.0f;
-    g.setColour (juce::Colour (0xff020302).withAlpha (.78f));
-    g.drawLine (W*.025f,fenceY,W*.975f,fenceY,3.0f);
-    g.setColour (juce::Colour (0xff80632c).withAlpha (.22f));
-    g.drawLine (W*.025f,fenceY-1.0f,W*.975f,fenceY-1.0f,.8f);
-    for (int i=0; i<47; ++i)
+    // Foreground graves overlap the fog bank in irregular clusters; a few
+    // toppled slabs and iron crosses make the burial ground feel abandoned.
+    const float graveRow = muralBottom-12.0f;
+    for (int i=0;i<11;++i)
     {
-        const float x = W*.025f + i*(W*.95f/46.0f);
-        const float top = fenceY - 17.0f - (float)((i*13)%12);
-        juce::Path spike;
-        spike.startNewSubPath (x-3.0f,fenceY);
-        spike.lineTo (x,top);
-        spike.lineTo (x+3.0f,fenceY);
-        g.setColour (juce::Colour (0xff020302).withAlpha (.72f));
-        g.strokePath (spike,juce::PathStrokeType (1.8f));
-        g.drawLine (x,fenceY-4.0f,x,fenceY+2.0f,1.4f);
+        const float x=W*.035f+(float)((i*211+19)%juce::jmax(1,(int)(W*.91f)));
+        const float gh=25.0f+(float)((i*23)%29);
+        const float gw=13.0f+(float)(i%3)*4.0f;
+        drawGrave (g,x,graveRow-gh,gw,gh,(i%2==0 ? -.22f : .17f));
+    }
+    for (int i=0;i<3;++i)
+    {
+        const float x=W*(.19f+i*.31f);
+        juce::Path fallen;
+        fallen.addRoundedRectangle (x,graveRow-8.0f,34.0f,7.0f,2.0f);
+        fallen.applyTransform (juce::AffineTransform::rotation (.10f*(i-1),x,graveRow));
+        g.setColour (juce::Colour (0xff050604).withAlpha (.86f)); g.fillPath (fallen);
+        g.setColour (yellowDim.withAlpha (.16f)); g.strokePath (fallen,juce::PathStrokeType (.8f));
     }
 
     // Low, broken fog banks are layered at different depths; the thin highlight
@@ -2235,7 +2310,7 @@ void ZaagForgeAudioProcessorEditor::resized()
     multibandToggle.setVisible (startupComplete && !aboutOpen && !easyMode);
     easyButton.setVisible (startupComplete && !aboutOpen);
     proButton.setVisible (startupComplete && !aboutOpen);
-    randomButton.setVisible (startupComplete && !aboutOpen && !easyMode);
-    resetButton.setVisible (startupComplete && !aboutOpen && !easyMode);
+    randomButton.setVisible (startupComplete && !aboutOpen);
+    resetButton.setVisible (startupComplete && !aboutOpen);
 }
 
