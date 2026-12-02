@@ -101,6 +101,115 @@ void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alp
     g.drawLine (x + w * .34f, y + h * .39f, x + w * .66f, y + h * .39f, 1.6f);
 }
 
+
+void drawTombstoneCrest (juce::Graphics& g, const juce::String& id,
+                         float cx, float cy, float s)
+{
+    const auto bone = juce::Colour (0xffd8c58a).withAlpha (.82f);
+    const auto shade = juce::Colour (0xff090805).withAlpha (.92f);
+    const auto brass = juce::Colour (0xffc39a43).withAlpha (.86f);
+    if (id == "punch" || id == "grit")
+    {
+        drawSkullEmblem (g, cx, cy, s * 1.08f, .88f);
+        if (id == "grit")
+        {
+            g.setColour (brass);
+            g.drawLine (cx-s*.64f, cy+s*.52f, cx+s*.64f, cy-s*.52f, 1.4f);
+            g.drawLine (cx-s*.64f, cy-s*.52f, cx+s*.64f, cy+s*.52f, 1.4f);
+        }
+    }
+    else if (id == "drop")
+    {
+        g.setColour (brass);
+        g.fillEllipse (cx-s*.34f, cy-s*.43f, s*.68f, s*.68f);
+        g.setColour (shade);
+        g.fillEllipse (cx-s*.12f, cy-s*.53f, s*.62f, s*.62f);
+        g.setColour (bone);
+        g.drawEllipse (cx-s*.34f, cy-s*.43f, s*.68f, s*.68f, 1.0f);
+        g.fillEllipse (cx+s*.30f, cy+s*.34f, s*.09f, s*.09f);
+    }
+    else if (id == "decay")
+    {
+        juce::Path hourglass;
+        hourglass.startNewSubPath (cx-s*.35f, cy-s*.42f);
+        hourglass.lineTo (cx+s*.35f, cy-s*.42f);
+        hourglass.lineTo (cx+s*.08f, cy);
+        hourglass.lineTo (cx+s*.35f, cy+s*.42f);
+        hourglass.lineTo (cx-s*.35f, cy+s*.42f);
+        hourglass.lineTo (cx-s*.08f, cy);
+        hourglass.closeSubPath();
+        g.setColour (shade); g.strokePath (hourglass, juce::PathStrokeType (2.8f));
+        g.setColour (brass); g.strokePath (hourglass, juce::PathStrokeType (1.25f));
+        g.setColour (bone);
+        g.drawLine (cx-s*.22f, cy-s*.29f, cx+s*.22f, cy-s*.29f, 1.0f);
+        g.drawLine (cx-s*.22f, cy+s*.29f, cx+s*.22f, cy+s*.29f, 1.0f);
+        g.fillEllipse (cx-s*.045f, cy-s*.045f, s*.09f, s*.09f);
+    }
+    else if (id == "fold")
+    {
+        juce::Path bolt;
+        bolt.startNewSubPath (cx+s*.10f, cy-s*.48f);
+        bolt.lineTo (cx-s*.28f, cy+s*.02f);
+        bolt.lineTo (cx-s*.015f, cy+s*.02f);
+        bolt.lineTo (cx-s*.12f, cy+s*.48f);
+        bolt.lineTo (cx+s*.30f, cy-s*.08f);
+        bolt.lineTo (cx+s*.045f, cy-s*.08f);
+        bolt.closeSubPath();
+        g.setColour (shade); g.strokePath (bolt, juce::PathStrokeType (3.0f));
+        g.setColour (brass); g.fillPath (bolt);
+        g.setColour (bone); g.strokePath (bolt, juce::PathStrokeType (.8f));
+    }
+    else if (id == "sub")
+    {
+        for (int ring=0; ring<3; ++ring)
+        {
+            const float rr = s * (.22f + ring*.17f);
+            g.setColour (shade); g.drawEllipse (cx-rr, cy-rr, rr*2, rr*2, 3.0f);
+            g.setColour (brass.withAlpha (.78f-ring*.16f));
+            g.drawEllipse (cx-rr, cy-rr, rr*2, rr*2, 1.15f);
+        }
+        g.setColour (bone); g.fillEllipse (cx-s*.055f, cy-s*.055f, s*.11f, s*.11f);
+    }
+    else if (id == "tone")
+    {
+        juce::Path fleur;
+        fleur.startNewSubPath (cx, cy+s*.43f);
+        fleur.cubicTo (cx-s*.10f, cy+s*.12f, cx-s*.42f, cy-s*.02f, cx-s*.25f, cy-s*.34f);
+        fleur.cubicTo (cx-s*.12f, cy-s*.50f, cx-s*.035f, cy-s*.19f, cx, cy-s*.12f);
+        fleur.cubicTo (cx+s*.035f, cy-s*.19f, cx+s*.12f, cy-s*.50f, cx+s*.25f, cy-s*.34f);
+        fleur.cubicTo (cx+s*.42f, cy-s*.02f, cx+s*.10f, cy+s*.12f, cx, cy+s*.43f);
+        fleur.closeSubPath();
+        g.setColour (shade); g.strokePath (fleur, juce::PathStrokeType (3.0f));
+        g.setColour (brass); g.fillPath (fleur);
+        g.setColour (bone); g.strokePath (fleur, juce::PathStrokeType (.9f));
+    }
+    else if (id == "output")
+    {
+        juce::Path crown;
+        crown.startNewSubPath (cx-s*.42f, cy+s*.26f);
+        crown.lineTo (cx-s*.32f, cy-s*.26f);
+        crown.lineTo (cx-s*.08f, cy-s*.035f);
+        crown.lineTo (cx, cy-s*.43f);
+        crown.lineTo (cx+s*.10f, cy-s*.035f);
+        crown.lineTo (cx+s*.34f, cy-s*.26f);
+        crown.lineTo (cx+s*.42f, cy+s*.26f);
+        crown.closeSubPath();
+        g.setColour (shade); g.strokePath (crown, juce::PathStrokeType (3.0f));
+        g.setColour (brass); g.fillPath (crown);
+        g.setColour (bone); g.strokePath (crown, juce::PathStrokeType (1.0f));
+        g.drawLine (cx-s*.32f, cy+s*.37f, cx+s*.32f, cy+s*.37f, 1.5f);
+    }
+    else
+    {
+        juce::Path cross;
+        cross.addRoundedRectangle (cx-s*.07f, cy-s*.43f, s*.14f, s*.86f, s*.035f);
+        cross.addRoundedRectangle (cx-s*.34f, cy-s*.15f, s*.68f, s*.14f, s*.035f);
+        g.setColour (shade); g.strokePath (cross, juce::PathStrokeType (3.0f));
+        g.setColour (brass); g.fillPath (cross);
+        g.setColour (bone); g.strokePath (cross, juce::PathStrokeType (.8f));
+    }
+}
+
 class GraveyardLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
@@ -120,7 +229,7 @@ public:
     }
 
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
-                           float pos, float start, float end, juce::Slider&) override
+                           float pos, float start, float end, juce::Slider& slider) override
     {
         const float cx = x + width * .5f, cy = y + height * .47f;
         const float r = juce::jmin (width * .36f, height * .38f);
@@ -159,16 +268,8 @@ public:
         g.setColour (yellowDim.withAlpha (.88f));
         g.strokePath (tomb, juce::PathStrokeType (1.2f));
 
-        // Engraved cemetery cross on the crown of the headstone.
-        juce::Path cross;
-        cross.addRoundedRectangle (cx-r*.055f, top+r*.20f, r*.11f, r*.42f, r*.035f);
-        cross.addRoundedRectangle (cx-r*.20f, top+r*.31f, r*.40f, r*.10f, r*.035f);
-        g.setColour (juce::Colour (0xff080704).withAlpha (.88f));
-        g.fillPath (cross, juce::AffineTransform::translation (1.2f, 1.8f));
-        g.setColour (juce::Colour (0xffc4a45a).withAlpha (.78f));
-        g.strokePath (cross, juce::PathStrokeType (.8f));
-        g.setColour (juce::Colour (0xffd7bd7a).withAlpha (.18f));
-        g.fillPath (cross);
+        // Each control receives its own engraved cemetery insignia.
+        drawTombstoneCrest (g, slider.getName(), cx, top+r*.42f, r*.39f);
 
         // Chipped corners, mineral streaks and tiny brass fasteners.
         for (int i=0; i<7; ++i)
@@ -300,6 +401,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         }
         else
         {
+            c.slider.setName (ids[i]);
             c.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 62, 17);
             c.slider.setColour (juce::Slider::textBoxTextColourId, yellowHot);
