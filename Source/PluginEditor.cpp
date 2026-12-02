@@ -713,6 +713,10 @@ public:
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                            float pos, float start, float end, juce::Slider& slider) override
     {
+        if (slider.getName() == "pitch")
+            return;
+
+        const bool hot = slider.isMouseOverOrDragging();
         const float cx = x + width * .5f, cy = y + height * .47f;
         const float r = juce::jmin (width * .36f, height * .38f);
         const float top = cy - r * .94f;
@@ -725,6 +729,15 @@ public:
         tomb.quadraticTo (cx - r * .72f, cy + r, cx - r * .72f, cy + r * .78f);
         tomb.lineTo (cx - r * .72f, top + r * .42f);
         tomb.closeSubPath();
+
+        // A restrained amber aura makes the control feel alive while touched.
+        if (hot)
+        {
+            g.setColour (yellow.withAlpha (.10f));
+            g.fillEllipse (cx-r*1.12f, cy-r*1.12f, r*2.24f, r*2.24f);
+            g.setColour (yellowHot.withAlpha (.18f));
+            g.drawEllipse (cx-r*1.04f, cy-r*1.04f, r*2.08f, r*2.08f, 2.0f);
+        }
 
         // Deep cast shadow, rough stone body and a double-cut bevel.
         g.setColour (juce::Colour (0xff020201));
@@ -749,6 +762,12 @@ public:
         g.strokePath (tomb, juce::PathStrokeType (3.0f));
         g.setColour (yellowDim.withAlpha (.88f));
         g.strokePath (tomb, juce::PathStrokeType (1.2f));
+        // A second fine highlight along the upper bevel adds a machined edge.
+        juce::Path topGlint;
+        topGlint.startNewSubPath (cx, top+r*.10f);
+        topGlint.lineTo (cx+r*.59f, top+r*.47f);
+        g.setColour (juce::Colour (0xffffe8a0).withAlpha (hot ? .72f : .34f));
+        g.strokePath (topGlint, juce::PathStrokeType (1.15f));
 
         // Each control receives its own engraved cemetery insignia.
         drawTombstoneCrest (g, slider.getName(), cx, top+r*.42f, r*.39f);
@@ -816,6 +835,69 @@ public:
         g.setColour (parchment.withAlpha (.82f));
         g.drawText ("RIP", (int)(cx-r*.26f), (int)(cy+r*.46f), (int)(r*.52f), 10,
                     juce::Justification::centred);
+    }
+
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height,
+                           float sliderPos, float, float, juce::Slider::SliderStyle style,
+                           juce::Slider& slider) override
+    {
+        if (slider.getName() != "pitch" || style != juce::Slider::LinearVertical)
+        {
+            juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height,
+                                                     sliderPos, 0.0f, 0.0f, style, slider);
+            return;
+        }
+
+        const float cx = x + width * .5f;
+        const float top = y + 8.0f, bottom = y + height - 8.0f;
+        const float centre = (top + bottom) * .5f;
+        const float trackW = juce::jmin (14.0f, width * .20f);
+        const bool hot = slider.isMouseOverOrDragging();
+
+        juce::Rectangle<float> track (cx-trackW*.5f, top, trackW, bottom-top);
+        g.setColour (juce::Colour (0xff020201).withAlpha (.95f));
+        g.fillRoundedRectangle (track.expanded (3.0f), 6.0f);
+        juce::ColourGradient stoneTrack (juce::Colour (0xff6b5931), cx-trackW*.5f, top,
+                                         juce::Colour (0xff090906), cx+trackW*.5f, bottom, false);
+        g.setGradientFill (stoneTrack);
+        g.fillRoundedRectangle (track, 4.0f);
+        g.setColour (yellowDim.withAlpha (.9f));
+        g.drawRoundedRectangle (track, 4.0f, 1.0f);
+
+        // Twenty-four semitone divisions with a brighter C / zero reference.
+        for (int st=-24; st<=24; ++st)
+        {
+            const float yy = juce::jmap ((float) st, -24.0f, 24.0f, bottom, top);
+            const float len = st == 0 ? width*.31f : (st % 12 == 0 ? width*.23f : (st % 2 == 0 ? width*.16f : width*.10f));
+            g.setColour (st == 0 ? yellowHot : (st % 12 == 0 ? parchment.withAlpha (.8f) : yellowDim.withAlpha (.55f)));
+            g.drawLine (cx-len, yy, cx+len, yy, st == 0 ? 2.0f : .8f);
+        }
+
+        // The moving brass tombstone marker snaps exactly to each semitone.
+        juce::Path thumb;
+        const float th = 15.0f, tw = juce::jmin (width*.62f, 42.0f);
+        thumb.startNewSubPath (cx, sliderPos-th);
+        thumb.lineTo (cx+tw*.5f, sliderPos-th*.48f);
+        thumb.lineTo (cx+tw*.5f, sliderPos+th*.48f);
+        thumb.lineTo (cx, sliderPos+th);
+        thumb.lineTo (cx-tw*.5f, sliderPos+th*.48f);
+        thumb.lineTo (cx-tw*.5f, sliderPos-th*.48f);
+        thumb.closeSubPath();
+        if (hot)
+        {
+            g.setColour (yellow.withAlpha (.16f));
+            g.fillEllipse (cx-tw*.85f, sliderPos-th*1.45f, tw*1.7f, th*2.9f);
+        }
+        g.setColour (juce::Colour (0xff020201));
+        g.fillPath (thumb, juce::AffineTransform::translation (1.5f, 2.5f));
+        juce::ColourGradient brass (juce::Colour (0xffffefad), cx-tw*.5f, sliderPos-th,
+                                    juce::Colour (0xff77500d), cx+tw*.5f, sliderPos+th, false);
+        g.setGradientFill (brass);
+        g.fillPath (thumb);
+        g.setColour (juce::Colour (0xffffe9a0).withAlpha (.9f));
+        g.strokePath (thumb, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colour (0xff3b290b));
+        g.drawLine (cx-tw*.24f, sliderPos, cx+tw*.24f, sliderPos, 1.2f);
     }
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&,
@@ -897,8 +979,32 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         else
         {
             c.slider.setName (ids[i]);
-            c.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 62, 17);
+            if (i == 0)
+            {
+                c.slider.setSliderStyle (juce::Slider::LinearVertical);
+                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 104, 20);
+                c.slider.setNumDecimalPlacesToDisplay (2);
+                c.slider.textFromValueFunction = [] (double value)
+                {
+                    static const char* notes[] = { "C", "C#", "D", "D#", "E", "F",
+                                                   "F#", "G", "G#", "A", "A#", "B" };
+                    const int st = juce::roundToInt (value);
+                    const int note = ((st % 12) + 12) % 12;
+                    const int octave = 2 + (int) std::floor (st / 12.0);
+                    const juce::String sign = st > 0 ? "+" : "";
+                    return juce::String (notes[note]) + juce::String (octave)
+                         + "  (" + sign + juce::String (st, 2) + " st)";
+                };
+                c.slider.valueFromTextFunction = [] (const juce::String& text)
+                {
+                    return text.getDoubleValue();
+                };
+            }
+            else
+            {
+                c.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+                c.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 62, 17);
+            }
             c.slider.setColour (juce::Slider::textBoxTextColourId, yellowHot);
             c.slider.setColour (juce::Slider::textBoxBackgroundColourId, voidBlack);
             c.slider.setColour (juce::Slider::textBoxOutlineColourId, yellowDim);
@@ -1518,15 +1624,23 @@ void ZaagForgeAudioProcessorEditor::resized()
         const float y=slot<4 ? topY : bottomY;
         const float h=slot<4 ? H*.155f : H*.215f;
         const int knobW=(int)(cell*.82f);
-        // Reserve a clean caption lane below the rotary value readout. The old
-        // 78%-height slider extended its TextBoxBelow into the JUCE caption.
+        // Reserve a clean caption lane below the rotary value readout.
         const int knobH=(int)(h*.66f);
         const int cx=(int)(x+(cell-knobW)*.5f);
         const int cy=(int)(y+h*.035f);
+        if (primary[(size_t)slot] == 0)
+        {
+            const int pitchW = (int)(cell*.48f);
+            c.slider.setBounds ((int)(x+(cell-pitchW)*.5f), cy, pitchW, knobH);
+            c.choice.setBounds ((int)(x+(cell-pitchW)*.5f), cy, pitchW, knobH);
+        }
+        else
+        {
+            c.slider.setBounds(cx,cy,knobW,knobH);
+            c.choice.setBounds(cx,cy,knobW,knobH);
+        }
         c.label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
         c.label.setBounds((int)x,(int)(y+h-17),(int)cell,14);
-        c.slider.setBounds(cx,cy,knobW,knobH);
-        c.choice.setBounds(cx,cy,knobW,knobH);
     }
 
     // PRO workbench: existing oscillator/FM controls plus one ADSR and one assignable LFO.
