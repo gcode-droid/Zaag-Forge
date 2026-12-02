@@ -56,6 +56,17 @@ private:
     std::atomic<uint64_t> visualiserWriteCount { 0 };
     std::array<float, 3> satLowpassState {};
     std::array<float, 3> satCrossoverCoeff {};
+    std::vector<float> delayBuffer;
+    size_t delayWrite = 0;
+    std::array<std::vector<float>, 4> reverbCombBuffers;
+    std::array<size_t, 4> reverbCombPositions {};
+    std::vector<float> stutterBuffer;
+    size_t stutterWrite = 0;
+    size_t stutterRead = 0;
+    size_t stutterLength = 0;
+    float crushHeldSample = 0.0f;
+    int crushCounter = 0;
+    float hpfInputState = 0.0f, hpfOutputState = 0.0f;
     std::atomic<bool> startupAnimationClaimed { false };
 
     float value (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
