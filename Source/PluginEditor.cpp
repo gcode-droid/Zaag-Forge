@@ -196,12 +196,12 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
 
     juce::Path coat;
     coat.startNewSubPath (cx-s*27, groundY-s*111);
-    coat.quadraticTo (cx-s*49, groundY-s*91, cx-s*55, groundY-s*48);
-    coat.lineTo (cx-s*65, groundY-s*3);
-    coat.quadraticTo (cx-s*34, groundY+s*2, cx, groundY-s*4);
-    coat.quadraticTo (cx+s*35, groundY+s*2, cx+s*65, groundY-s*3);
-    coat.lineTo (cx+s*52, groundY-s*53);
-    coat.quadraticTo (cx+s*45, groundY-s*94, cx+s*26, groundY-s*111);
+    coat.quadraticTo (cx-s*57, groundY-s*96, cx-s*66, groundY-s*54);
+    coat.lineTo (cx-s*76, groundY-s*3);
+    coat.quadraticTo (cx-s*39, groundY+s*2, cx, groundY-s*4);
+    coat.quadraticTo (cx+s*40, groundY+s*2, cx+s*76, groundY-s*3);
+    coat.lineTo (cx+s*66, groundY-s*54);
+    coat.quadraticTo (cx+s*57, groundY-s*96, cx+s*26, groundY-s*111);
     coat.closeSubPath();
     juce::ColourGradient coatShade (clothHi, cx-s*43, groundY-s*112,
                                     black, cx+s*47, groundY-s*10, false);
@@ -254,12 +254,17 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
 
     // Wide, soft-brimmed black bucket hat: the defining silhouette.
     juce::Path hat;
-    hat.startNewSubPath (cx-s*48, groundY-s*151);
-    hat.quadraticTo (cx-s*43, groundY-s*181, cx-s*21, groundY-s*184);
-    hat.lineTo (cx+s*20, groundY-s*184);
-    hat.quadraticTo (cx+s*43, groundY-s*179, cx+s*47, groundY-s*151);
-    hat.quadraticTo (cx+s*25, groundY-s*145, cx, groundY-s*148);
-    hat.quadraticTo (cx-s*25, groundY-s*145, cx-s*48, groundY-s*151);
+    hat.startNewSubPath (cx-s*62, groundY-s*151);
+    hat.quadraticTo (cx-s*52, groundY-s*159, cx-s*39, groundY-s*160);
+    hat.lineTo (cx-s*34, groundY-s*183);
+    hat.quadraticTo (cx-s*30, groundY-s*193, cx-s*15, groundY-s*195);
+    hat.lineTo (cx+s*15, groundY-s*195);
+    hat.quadraticTo (cx+s*31, groundY-s*192, cx+s*34, groundY-s*182);
+    hat.lineTo (cx+s*39, groundY-s*160);
+    hat.quadraticTo (cx+s*53, groundY-s*159, cx+s*62, groundY-s*151);
+    hat.quadraticTo (cx+s*48, groundY-s*144, cx+s*24, groundY-s*147);
+    hat.quadraticTo (cx, groundY-s*151, cx-s*24, groundY-s*147);
+    hat.quadraticTo (cx-s*48, groundY-s*144, cx-s*62, groundY-s*151);
     hat.closeSubPath();
     hat.applyTransform (headTransform);
     juce::ColourGradient hatShade (juce::Colour (0xff25261f), cx-s*30, groundY-s*183,
@@ -269,8 +274,8 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.strokePath (hat, juce::PathStrokeType (s*1.0f));
 
     juce::Path hatBand;
-    hatBand.startNewSubPath (cx-s*35, groundY-s*154);
-    hatBand.quadraticTo (cx, groundY-s*149, cx+s*35, groundY-s*154);
+    hatBand.startNewSubPath (cx-s*36, groundY-s*164);
+    hatBand.quadraticTo (cx, groundY-s*168, cx+s*36, groundY-s*164);
     hatBand.applyTransform (headTransform);
     g.setColour (edge.withAlpha (.62f));
     g.strokePath (hatBand, juce::PathStrokeType (s*1.3f));
@@ -278,16 +283,16 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     // Small worn seams and rivet-like eyelet on the hat; no glowing pupils.
     for (int i=0; i<5; ++i)
     {
-        const float px = cx-s*26+i*s*13;
+        const float px = cx-s*25+i*s*12.5f;
         juce::Path stitch;
-        stitch.startNewSubPath (px, groundY-s*174);
-        stitch.lineTo (px+s*3, groundY-s*172);
+        stitch.startNewSubPath (px, groundY-s*184);
+        stitch.lineTo (px+s*3, groundY-s*182);
         stitch.applyTransform (headTransform);
         g.setColour (juce::Colour (0xff777263).withAlpha (.35f));
         g.strokePath (stitch, juce::PathStrokeType (s*.65f));
     }
     juce::Path eyelet;
-    eyelet.addEllipse (cx+s*27, groundY-s*174, s*3.2f, s*3.2f);
+    eyelet.addEllipse (cx+s*26, groundY-s*178, s*3.2f, s*3.2f);
     eyelet.applyTransform (headTransform);
     g.setColour (edge.withAlpha (.72f)); g.fillPath (eyelet);
 
@@ -438,6 +443,111 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.setColour (juce::Colour (0xff8c8062).withAlpha (.32f));
     g.drawLine (cx-s*38, groundY-s*154, cx-s*23, groundY-s*151, s*.65f);
     g.drawLine (cx+s*19, groundY-s*151, cx+s*39, groundY-s*154, s*.65f);
+
+    // Signature GRAVEDGR-style streetwear: oversized black shell, balaclava,
+    // broad boonie hat, layered silver chains and heavy military details.
+    // The hat brim gets a second underside contour and stitched circumference.
+    juce::Path brimUnder;
+    brimUnder.startNewSubPath (cx-s*59, groundY-s*150);
+    brimUnder.quadraticTo (cx-s*29, groundY-s*143, cx, groundY-s*147);
+    brimUnder.quadraticTo (cx+s*31, groundY-s*143, cx+s*59, groundY-s*150);
+    g.setColour (juce::Colour (0xff010202).withAlpha (.92f));
+    g.strokePath (brimUnder, juce::PathStrokeType (s*2.4f));
+    g.setColour (juce::Colour (0xff777467).withAlpha (.42f));
+    g.strokePath (brimUnder, juce::PathStrokeType (s*.7f));
+    for (int side=-1; side<=1; side+=2)
+    {
+        for (int i=0; i<4; ++i)
+        {
+            const float px = cx + side*s*(43.0f+i*4.0f);
+            const float py = groundY-s*(155.0f+(i%2)*1.5f);
+            g.setColour (juce::Colour (0xff777467).withAlpha (.48f));
+            g.fillEllipse (px, py, s*1.8f, s*1.8f);
+        }
+    }
+    // Mask: a continuous, featureless black face covering with a shaped nose bridge.
+    juce::Path maskContour;
+    maskContour.startNewSubPath (cx-s*18, groundY-s*151);
+    maskContour.quadraticTo (cx-s*22, groundY-s*136, cx-s*17, groundY-s*122);
+    maskContour.quadraticTo (cx, groundY-s*110, cx+s*17, groundY-s*122);
+    maskContour.quadraticTo (cx+s*22, groundY-s*136, cx+s*18, groundY-s*151);
+    maskContour.applyTransform (headTransform);
+    g.setColour (juce::Colour (0xff020303).withAlpha (.94f));
+    g.fillPath (maskContour);
+    g.setColour (juce::Colour (0xff77766c).withAlpha (.28f));
+    g.strokePath (maskContour, juce::PathStrokeType (s*.75f));
+    // Fine vertical and diagonal fabric tension folds, kept subtle and non-cartoonish.
+    juce::Path maskSeams;
+    maskSeams.startNewSubPath (cx, groundY-s*145);
+    maskSeams.quadraticTo (cx-s*3, groundY-s*132, cx-s*1, groundY-s*119);
+    maskSeams.startNewSubPath (cx-s*13, groundY-s*139);
+    maskSeams.quadraticTo (cx-s*8, groundY-s*133, cx-s*8, groundY-s*126);
+    maskSeams.startNewSubPath (cx+s*13, groundY-s*139);
+    maskSeams.quadraticTo (cx+s*8, groundY-s*133, cx+s*8, groundY-s*126);
+    maskSeams.applyTransform (headTransform);
+    g.setColour (juce::Colour (0xff6d6c62).withAlpha (.25f));
+    g.strokePath (maskSeams, juce::PathStrokeType (s*.65f));
+
+    // Heavy silver chains over the chest: two distinct arcs and a small pendant.
+    juce::Path chain;
+    chain.startNewSubPath (cx-s*23, groundY-s*105);
+    chain.cubicTo (cx-s*19, groundY-s*81, cx-s*8, groundY-s*75, cx, groundY-s*79);
+    chain.cubicTo (cx+s*9, groundY-s*75, cx+s*19, groundY-s*83, cx+s*24, groundY-s*105);
+    g.setColour (juce::Colour (0xff050606));
+    g.strokePath (chain, juce::PathStrokeType (s*2.7f));
+    g.setColour (juce::Colour (0xffa9aaa1).withAlpha (.88f));
+    g.strokePath (chain, juce::PathStrokeType (s*1.15f));
+    juce::Path chain2;
+    chain2.startNewSubPath (cx-s*19, groundY-s*101);
+    chain2.cubicTo (cx-s*15, groundY-s*87, cx-s*6, groundY-s*84, cx, groundY-s*87);
+    chain2.cubicTo (cx+s*8, groundY-s*84, cx+s*16, groundY-s*89, cx+s*20, groundY-s*101);
+    g.setColour (juce::Colour (0xff080909));
+    g.strokePath (chain2, juce::PathStrokeType (s*2.0f));
+    g.setColour (juce::Colour (0xffd0d0c5).withAlpha (.8f));
+    g.strokePath (chain2, juce::PathStrokeType (s*.7f));
+    juce::Path pendant;
+    pendant.startNewSubPath (cx, groundY-s*79);
+    pendant.lineTo (cx-s*4, groundY-s*70);
+    pendant.lineTo (cx, groundY-s*64);
+    pendant.lineTo (cx+s*4, groundY-s*70);
+    pendant.closeSubPath();
+    g.setColour (juce::Colour (0xff090a09));
+    g.fillPath (pendant, juce::AffineTransform::translation (1,1));
+    juce::ColourGradient silver (juce::Colour (0xffe0dfd5), cx-s*3, groundY-s*78,
+                                 juce::Colour (0xff565951), cx+s*3, groundY-s*65, false);
+    g.setGradientFill (silver);
+    g.fillPath (pendant);
+    g.setColour (juce::Colour (0xffd5d2c4).withAlpha (.7f));
+    g.strokePath (pendant, juce::PathStrokeType (s*.65f));
+
+    // Dropped shoulders and broad sleeve panels make the body read as an oversized
+    // black streetwear jacket rather than a narrow cartoon coat.
+    juce::Path rightSleeve;
+    rightSleeve.startNewSubPath (cx+s*25, groundY-s*107);
+    rightSleeve.quadraticTo (cx+s*53, groundY-s*108, cx+s*58, groundY-s*83);
+    rightSleeve.lineTo (cx+s*53, groundY-s*64);
+    rightSleeve.lineTo (cx+s*40, groundY-s*67);
+    rightSleeve.lineTo (cx+s*39, groundY-s*91);
+    rightSleeve.closeSubPath();
+    juce::ColourGradient rightShade (juce::Colour (0xff252720), cx+s*55, groundY-s*100,
+                                     black, cx+s*39, groundY-s*65, false);
+    g.setGradientFill (rightShade);
+    g.fillPath (rightSleeve);
+    g.setColour (juce::Colour (0xff5e5b50).withAlpha (.42f));
+    g.strokePath (rightSleeve, juce::PathStrokeType (s*.9f));
+    // Hem seam and fabric creases on the oversized outer layer.
+    g.setColour (juce::Colour (0xff858071).withAlpha (.26f));
+    g.drawLine (cx-s*57, groundY-s*13, cx-s*22, groundY-s*10, s*.7f);
+    g.drawLine (cx+s*20, groundY-s*10, cx+s*58, groundY-s*13, s*.7f);
+    g.setColour (juce::Colour (0xff020303).withAlpha (.7f));
+    g.drawLine (cx-s*53, groundY-s*42, cx-s*47, groundY-s*18, s*2.0f);
+    g.drawLine (cx+s*51, groundY-s*44, cx+s*46, groundY-s*18, s*2.0f);
+
+    // Fingerless work gloves and a thick cuff at the shovel hand.
+    g.setColour (juce::Colour (0xff080908));
+    g.fillRoundedRectangle (cx+s*38, groundY-s*108, s*19, s*7, s*2);
+    g.setColour (juce::Colour (0xff777568).withAlpha (.42f));
+    g.drawLine (cx+s*40, groundY-s*106, cx+s*54, groundY-s*106, s*.65f);
 
     // Ragged coat hem and a faint ground shadow anchor the figure in the scene.
     g.setColour (juce::Colour (0xff020302).withAlpha (.75f));
