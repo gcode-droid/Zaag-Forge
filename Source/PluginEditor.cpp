@@ -122,11 +122,11 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (66.0f, juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
     title.setColour (juce::Label::textColourId, yellow);
-    addAndMakeVisible (title);
+    addAndMakeVisible (title);\n    title.setVisible (false);
     subtitle.setText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", juce::dontSendNotification);
     subtitle.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold).withName ("Arial")));
     subtitle.setColour (juce::Label::textColourId, parchment);
-    addAndMakeVisible (subtitle);
+    addAndMakeVisible (subtitle);\n    subtitle.setVisible (false);
     footer.setText ("ZAAG KICK FACTORY FROM HELL     •     MIDI IN  •  NOTE-TRIGGERED", juce::dontSendNotification);
     footer.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold).withName ("Arial")));
     footer.setColour (juce::Label::textColourId, yellowDim);
@@ -175,7 +175,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     for (size_t i = 0; i < modules.size(); ++i)
     {
         modules[i].setVisible (false); // panels are custom-painted to match the reference artwork
-        moduleNotes[i].setText (moduleNotes[i].getText(), juce::dontSendNotification);
+        moduleNotes[i].setText (::moduleNotes[i], juce::dontSendNotification);
         moduleNotes[i].setJustificationType (juce::Justification::centred);
         moduleNotes[i].setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold).withName ("Arial")));
         moduleNotes[i].setColour (juce::Label::textColourId, yellowDim);
