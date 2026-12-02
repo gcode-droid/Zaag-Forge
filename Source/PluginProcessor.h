@@ -34,6 +34,13 @@ public:
     // Lock-free audio snapshot for the editor's oscilloscope and FFT display.
     void copyVisualiserData (float* destination, int numSamples) const;
 
+    // One editor per processor instance may claim the intro. Closing/reopening
+    // the GUI does not replay it; removing and re-adding the plug-in creates a new instance.
+    bool claimStartupAnimation() noexcept
+    {
+        return !startupAnimationClaimed.exchange (true, std::memory_order_acq_rel);
+    }
+
 private:
     double sr = 44100.0;
     double age = 99.0;
@@ -49,6 +56,7 @@ private:
     std::atomic<uint64_t> visualiserWriteCount { 0 };
     std::array<float, 3> satLowpassState {};
     std::array<float, 3> satCrossoverCoeff {};
+    std::atomic<bool> startupAnimationClaimed { false };
 
     float value (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
     float renderSample();

@@ -270,6 +270,26 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.setColour (juce::Colour (0xff77766a).withAlpha (.34f));
     g.strokePath (maskFold, juce::PathStrokeType (s*.8f));
 
+    // Two almost-black eye cuts sit deep under the brim. A tiny dirty-amber
+    // glint catches only when the head turns; no oversized cartoon pupils.
+    juce::Path eyeCuts;
+    eyeCuts.startNewSubPath (cx-s*17, groundY-s*143);
+    eyeCuts.lineTo (cx-s*6, groundY-s*141);
+    eyeCuts.startNewSubPath (cx+s*6, groundY-s*141);
+    eyeCuts.lineTo (cx+s*17, groundY-s*143);
+    eyeCuts.applyTransform (headTransform);
+    g.setColour (juce::Colour (0xff010201).withAlpha (.98f));
+    g.strokePath (eyeCuts, juce::PathStrokeType (s*3.2f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+    juce::Path eyeGlint;
+    eyeGlint.startNewSubPath (cx-s*12, groundY-s*143);
+    eyeGlint.lineTo (cx-s*8, groundY-s*142.5f);
+    eyeGlint.startNewSubPath (cx+s*8, groundY-s*142.5f);
+    eyeGlint.lineTo (cx+s*12, groundY-s*143);
+    eyeGlint.applyTransform (headTransform);
+    g.setColour (juce::Colour (0xffc18a36).withAlpha (.20f + .08f*std::sin (animationFrame*.09f)));
+    g.strokePath (eyeGlint, juce::PathStrokeType (s*.75f));
+
     // Wide, soft-brimmed black bucket hat: the defining silhouette.
     juce::Path hat;
     hat.startNewSubPath (cx-s*62, groundY-s*151);
@@ -733,6 +753,8 @@ public:
             return;
 
         const bool hot = slider.isMouseOverOrDragging();
+        const double clock = juce::Time::getMillisecondCounterHiRes() * .001;
+        const float pulse = .5f + .5f * std::sin ((float) clock * 2.7f + (float) slider.getName().length());
         const float cx = x + width * .5f, cy = y + height * .47f;
         const float r = juce::jmin (width * .36f, height * .38f);
         const float top = cy - r * .94f;
@@ -746,13 +768,13 @@ public:
         tomb.lineTo (cx - r * .72f, top + r * .42f);
         tomb.closeSubPath();
 
-        // A restrained amber aura makes the control feel alive while touched.
+        // A low, breathing ember remains under every stone; touch wakes the rune.
+        g.setColour (yellow.withAlpha (hot ? .075f + pulse*.075f : .018f + pulse*.018f));
+        g.fillEllipse (cx-r*1.18f, cy-r*1.18f, r*2.36f, r*2.36f);
         if (hot)
         {
-            g.setColour (yellow.withAlpha (.10f));
-            g.fillEllipse (cx-r*1.12f, cy-r*1.12f, r*2.24f, r*2.24f);
-            g.setColour (yellowHot.withAlpha (.18f));
-            g.drawEllipse (cx-r*1.04f, cy-r*1.04f, r*2.08f, r*2.08f, 2.0f);
+            g.setColour (yellowHot.withAlpha (.12f + pulse*.12f));
+            g.drawEllipse (cx-r*1.10f, cy-r*1.10f, r*2.20f, r*2.20f, 2.0f);
         }
 
         // Deep cast shadow, rough stone body and a double-cut bevel.
@@ -826,6 +848,22 @@ public:
                         cx+std::cos(a)*outerR, cy+std::sin(a)*outerR,
                         tick==0 || tick==10 ? 1.8f : 1.0f);
         }
+        // A living ritual arc follows the current value; while dragged, a second
+        // ember sweeps around the dial like a disturbed warding seal.
+        juce::Path valueArc;
+        valueArc.addCentredArc (cx, cy, r*1.045f, r*1.045f, 0.0f,
+                                start, start + (end-start)*pos, true);
+        g.setColour (yellow.withAlpha (.18f + pulse*.10f));
+        g.strokePath (valueArc, juce::PathStrokeType (hot ? 3.0f : 1.7f));
+        if (hot)
+        {
+            const float sweep = (float) std::fmod (clock * 1.35, juce::MathConstants<float>::twoPi);
+            juce::Path emberArc;
+            emberArc.addCentredArc (cx, cy, r*1.12f, r*1.12f, 0.0f, sweep, sweep+1.05f, true);
+            g.setColour (yellowHot.withAlpha (.25f + pulse*.35f));
+            g.strokePath (emberArc, juce::PathStrokeType (2.2f));
+        }
+
         // The pointer is a raised, tapered brass inlay, not a floating line.
         juce::Path pointer;
         const juce::Point<float> tip (cx+std::cos(angle)*r*.57f, cy+std::sin(angle)*r*.57f);
@@ -845,12 +883,38 @@ public:
         g.setColour (juce::Colour (0xff3b290b));
         g.drawEllipse (cx-3.2f, cy-3.2f, 6.4f, 6.4f, 1.0f);
         g.setColour (juce::Colour (0xff050402).withAlpha (.85f));
-        g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold).withName ("Arial")));
+        g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (11.0f));
         g.drawText ("RIP", (int)(cx-r*.26f)+.6f, (int)(cy+r*.46f)+.8f, (int)(r*.52f), 10,
                     juce::Justification::centred);
         g.setColour (parchment.withAlpha (.82f));
         g.drawText ("RIP", (int)(cx-r*.26f), (int)(cy+r*.46f), (int)(r*.52f), 10,
                     juce::Justification::centred);
+    }
+
+    void drawLabel (juce::Graphics& g, juce::Label& label) override
+    {
+        const auto bounds = label.getLocalBounds();
+        const auto text = label.getText();
+        const auto justification = label.getJustificationType();
+        g.setFont (label.getFont());
+        g.setColour (juce::Colour (0xff020201).withAlpha (label.isEnabled() ? .95f : .45f));
+        g.drawFittedText (text, bounds.translated (1, 2), justification, 1);
+        g.setColour (label.findColour (juce::Label::textColourId).withMultipliedAlpha (label.isEnabled() ? 1.0f : .45f));
+        g.drawFittedText (text, bounds, justification, 1);
+        if (bounds.getHeight() >= 17)
+        {
+            const float cy = bounds.getBottom() - 2.0f;
+            const float half = juce::jmin (bounds.getWidth() * .23f, 34.0f);
+            g.setColour (juce::Colour (0xff9a7429).withAlpha (.58f));
+            g.drawLine (bounds.getCentreX() - half, cy, bounds.getCentreX() - 5.0f, cy, .7f);
+            g.drawLine (bounds.getCentreX() + 5.0f, cy, bounds.getCentreX() + half, cy, .7f);
+            juce::Path diamond;
+            diamond.addTriangle (bounds.getCentreX(), cy-2.0f, bounds.getCentreX()+2.0f, cy,
+                                 bounds.getCentreX(), cy+2.0f);
+            diamond.addTriangle (bounds.getCentreX(), cy-2.0f, bounds.getCentreX()-2.0f, cy,
+                                 bounds.getCentreX(), cy+2.0f);
+            g.fillPath (diamond);
+        }
     }
 
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height,
@@ -934,6 +998,11 @@ public:
 ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
+    // The processor owns this one-shot flag, not the editor. Hosts may destroy
+    // and recreate editors when hiding/showing a plug-in window.
+    startupComplete = !processor.claimStartupAnimation();
+    startupFrame = startupComplete ? 180 : 0;
+
     lookAndFeel = std::make_unique<GraveyardLookAndFeel>();
     setLookAndFeel (lookAndFeel.get());
 
@@ -969,8 +1038,8 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         auto& c = *controls[i];
         c.label.setText (names[i], juce::dontSendNotification);
         c.label.setJustificationType (juce::Justification::centred);
-        c.label.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold).withName ("Arial")));
-        c.label.setColour (juce::Label::textColourId, yellowHot);
+        c.label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (15.0f));
+        c.label.setColour (juce::Label::textColourId, parchment);
         addAndMakeVisible (c.label);
         c.isChoice = (i == 10 || i == 11 || i == 21 || i == 22);
         c.advanced = (i == 4 || i >= 10);
@@ -1049,7 +1118,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         auto& label = satBandLabels[(size_t) band];
         label.setText (satNames[(size_t) band], juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
-        label.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold).withName ("Arial")));
+        label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (12.0f));
         label.setColour (juce::Label::textColourId, parchment);
         addAndMakeVisible (label);
 
@@ -1546,6 +1615,31 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xffd8c18a).withAlpha (.018f));
     g.fillPath (moonRay);
 
+    // A small murder of bats crosses the moon at different depths. Their
+    // wing beats are angular and irregular, keeping the silhouettes unsettling.
+    for (int bat = 0; bat < 4; ++bat)
+    {
+        const float travel = std::fmod ((float)(bat*227) + animationFrame*(.72f + bat*.11f), W+90.0f);
+        const float bx = travel - 45.0f;
+        const float by = muralTop + 31.0f + (float)((bat*29)%58)
+                       + std::sin (animationFrame*.035f + bat*1.7f)*5.0f;
+        const float flap = std::sin (animationFrame*.22f + bat*2.1f) * 4.0f;
+        juce::Path silhouette;
+        silhouette.startNewSubPath (bx-12.0f, by-flap);
+        silhouette.lineTo (bx-5.0f, by-2.0f);
+        silhouette.lineTo (bx, by+2.0f);
+        silhouette.lineTo (bx+5.0f, by-2.0f);
+        silhouette.lineTo (bx+12.0f, by-flap);
+        silhouette.lineTo (bx+7.0f, by+5.0f);
+        silhouette.lineTo (bx+2.0f, by+3.0f);
+        silhouette.lineTo (bx, by+7.0f);
+        silhouette.lineTo (bx-2.0f, by+3.0f);
+        silhouette.lineTo (bx-7.0f, by+5.0f);
+        silhouette.closeSubPath();
+        g.setColour (juce::Colour (0xff010201).withAlpha (.82f));
+        g.fillPath (silhouette);
+    }
+
     // Twisted leafless branches frame the panorama without competing with controls.
     for (int side=0; side<2; ++side)
     {
@@ -1705,6 +1799,26 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (x-W*.08f,y-10.0f,W*.28f,24.0f);
     }
 
+    // Thin ground-hugging fog ribbons roll in opposing directions beneath the
+    // control stones, adding depth without washing out the labels or meters.
+    for (int wisp = 0; wisp < 4; ++wisp)
+    {
+        const float direction = (wisp % 2 == 0) ? 1.0f : -1.0f;
+        const float travel = std::fmod (animationFrame*(.21f+wisp*.035f) * direction
+                                      + W*.31f + wisp*W*.23f + W*2.0f, W*1.45f);
+        const float y = muralBottom - 23.0f - wisp*8.0f;
+        juce::Path wispPath;
+        wispPath.startNewSubPath (travel-W*.12f, y);
+        wispPath.cubicTo (travel-W*.02f, y-9.0f, travel+W*.04f, y+6.0f,
+                          travel+W*.17f, y-3.0f);
+        wispPath.cubicTo (travel+W*.24f, y-9.0f, travel+W*.31f, y+3.0f,
+                          travel+W*.42f, y-2.0f);
+        g.setColour (juce::Colour (0xffc4b38b).withAlpha (.022f + wisp*.004f));
+        g.strokePath (wispPath, juce::PathStrokeType (5.0f+wisp*1.5f,
+                                                       juce::PathStrokeType::curved,
+                                                       juce::PathStrokeType::rounded));
+    }
+
     // Slow, sparse airborne ash catches the moonlight and adds a sense of scale.
     for (int mote=0; mote<38; ++mote)
     {
@@ -1726,7 +1840,10 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                     + std::sin (keeperPhase * 2.0f) * .022f;
     const float floatBob = std::sin (animationFrame * .038f) * .65f
                          + std::sin (keeperPhase) * .28f;
-    drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod);
+    const float shoulderShift = std::sin (keeperPhase * .73f) * .014f;
+    const float shovelTension = std::sin (keeperPhase * 1.31f) * .018f;
+    drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod,
+                     shovelTension, shoulderShift);
 
     // Header typography and top-right mode/action buttons.
     g.setColour (yellow);
@@ -2057,8 +2174,8 @@ void ZaagForgeAudioProcessorEditor::resized()
             c.slider.setBounds(cx,cy,knobW,knobH);
             c.choice.setBounds(cx,cy,knobW,knobH);
         }
-        c.label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
-        c.label.setBounds((int)x,(int)(y+h-17),(int)cardW,14);
+        c.label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (15.0f));
+        c.label.setBounds((int)x,(int)(y+h-21),(int)cardW,19);
     }
 
     // PRO workbench: existing oscillator/FM controls plus one ADSR and one assignable LFO.
@@ -2069,8 +2186,8 @@ void ZaagForgeAudioProcessorEditor::resized()
     {
         auto& c=*controls[(size_t)advanced[(size_t)i]];
         const int x=(int)(35+i*aw);
-        c.label.setFont (juce::Font (juce::FontOptions (9.0f, juce::Font::bold).withName ("Arial")));
-        c.label.setBounds(x,(int)stripY,(int)aw-3,13);
+        c.label.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (12.0f));
+        c.label.setBounds(x,(int)stripY,(int)aw-3,15);
         if(c.isChoice) c.choice.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-18);
         else c.slider.setBounds(x+1,(int)stripY+16,(int)aw-4,(int)stripH-16);
     }
