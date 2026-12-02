@@ -74,7 +74,7 @@ public:
         g.drawLine (cx, cy + r * 0.15f, cx + std::cos (angle) * r * 0.52f,
                     cy + std::sin (angle) * r * 0.52f, 3.0f);
         g.setColour (paper.withAlpha (0.45f));
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 8.0f, juce::Font::bold)));
+        g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold).withName ("Arial")));
         g.drawFittedText ("RIP", (int) (cx-r*.25f), (int) (cy+r*.40f), (int)(r*.5f), 12,
                           juce::Justification::centred, 1);
     }
@@ -88,16 +88,16 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     setLookAndFeel (lookAndFeel.get());
 
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
-    title.setFont (juce::Font (juce::FontOptions ("Old English Text MT", 42.0f,
-                                                   juce::Font::bold | juce::Font::italic)));
+    title.setFont (juce::Font (juce::FontOptions (42.0f,
+                                                   juce::Font::bold | juce::Font::italic).withName ("Old English Text MT")));
     title.setColour (juce::Label::textColourId, acid);
     addAndMakeVisible (title);
     subtitle.setText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", juce::dontSendNotification);
-    subtitle.setFont (juce::Font (juce::FontOptions ("Arial", 12.0f, juce::Font::bold)));
+    subtitle.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
     subtitle.setColour (juce::Label::textColourId, paper);
     addAndMakeVisible (subtitle);
     footer.setText ("MIDI IN  •  NOTE-TRIGGERED  •  BUILT TO HIT FROM BEYOND", juce::dontSendNotification);
-    footer.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+    footer.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
     footer.setColour (juce::Label::textColourId, acidDim);
     addAndMakeVisible (footer);
 
@@ -115,7 +115,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         auto& c = *controls[i];
         c.label.setText (names[i], juce::dontSendNotification);
         c.label.setJustificationType (juce::Justification::centred);
-        c.label.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        c.label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold).withName ("Arial")));
         c.label.setColour (juce::Label::textColourId, paper);
         addAndMakeVisible (c.label);
         c.isChoice = (i == 10 || i == 11);
@@ -144,7 +144,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
         addAndMakeVisible (modules[i]);
         moduleNotes[i].setText (::moduleNotes[i], juce::dontSendNotification);
         moduleNotes[i].setJustificationType (juce::Justification::centred);
-        moduleNotes[i].setFont (juce::Font (juce::FontOptions ("Arial", 10.0f)));
+        moduleNotes[i].setFont (juce::Font (juce::FontOptions (10.0f).withName ("Arial")));
         moduleNotes[i].setColour (juce::Label::textColourId, acidDim);
         addAndMakeVisible (moduleNotes[i]);
     }
@@ -271,17 +271,17 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     };
     drawDisplay ({28.0f, 140.0f, 470.0f, 104.0f}, false, animationFrame);
     drawDisplay ({510.0f, 140.0f, 470.0f, 104.0f}, true, animationFrame);
-    g.setColour (acid); g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+    g.setColour (acid); g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("WAVEFORM", 38, 143, 120, 18, juce::Justification::left);
     g.drawText ("SPECTRUM", 520, 143, 120, 18, juce::Justification::left);
     g.drawText ("MASTER OUTPUT", getWidth()-250, 143, 220, 20, juce::Justification::centred);
     g.setColour (acidDim);
     g.drawRoundedRectangle ((float)getWidth()-250.0f, 165.0f, 220.0f, 76.0f, 5.0f, 1.0f);
     g.setColour (acid);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 23.0f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions (23.0f, juce::Font::bold).withName ("Arial")));
     g.drawFittedText (juce::String (processor.parameters.getRawParameterValue ("output")->load(), 1) + " dB", (int)getWidth()-240, 178, 200, 40, juce::Justification::centred, 1);
     g.setColour (acidDim);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f)));
+    g.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial")));
     g.drawText ("OUTPUT LEVEL / dB", getWidth()-240, 216, 200, 16, juce::Justification::centred);
 }
 
