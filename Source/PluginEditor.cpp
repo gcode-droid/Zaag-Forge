@@ -2242,6 +2242,25 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                                        juce::Colour (0xff080a08), housing.getRight(), housing.getBottom(), false);
         g.setGradientFill (ironBody);
         g.fillRoundedRectangle (housing, 8.0f);
+
+        // A separate aged-brass skin sits inside the forged cassette rim.
+        // The procedural map is cached by TextureAssets and clipped to the
+        // housing, so it adds material detail without touching the live glass.
+        juce::Path brassClip;
+        brassClip.addRoundedRectangle (housing.reduced (1.5f), 7.0f);
+        g.saveState();
+        g.reduceClipRegion (brassClip);
+        g.setOpacity (.34f);
+        g.drawImage (ZaagTextures::bronze(), housing);
+        g.setOpacity (1.0f);
+        juce::ColourGradient brassPatina (juce::Colour (0xffffe2a0).withAlpha (.18f),
+                                           housing.getX(), housing.getY(),
+                                           juce::Colour (0xff100b04).withAlpha (.38f),
+                                           housing.getRight(), housing.getBottom(), false);
+        g.setGradientFill (brassPatina);
+        g.fillRoundedRectangle (housing, 8.0f);
+        g.restoreState();
+
         g.setColour (juce::Colour (0xffb18a3d).withAlpha (.52f));
         g.drawRoundedRectangle (housing.reduced (1.0f), 7.0f, 1.4f);
         g.setColour (juce::Colour (0xff080906));
