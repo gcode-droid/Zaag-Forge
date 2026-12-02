@@ -38,5 +38,14 @@ private:
     bool easyMode = true;
     int animationFrame = 0;
     float smoothedOutput = 0.0f;
+
+    static constexpr int visualiserSize = 1024;
+    std::array<float, visualiserSize> waveformData {};
+    std::array<float, visualiserSize * 2> fftData {};
+    std::array<float, 64> spectrumData {};
+    juce::dsp::FFT visualiserFFT { 10 };
+    juce::dsp::WindowingFunction<float> visualiserWindow
+        { visualiserSize, juce::dsp::WindowingFunction<float>::hann, false };
+    float visualiserPeak = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZaagForgeAudioProcessorEditor)
 };
