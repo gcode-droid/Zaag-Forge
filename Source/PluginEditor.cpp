@@ -1194,6 +1194,16 @@ ZaagForgeAudioProcessorEditor::~ZaagForgeAudioProcessorEditor()
 
 void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
 {
+    const bool changingMode = startupComplete && !aboutOpen && easy != easyMode;
+    if (changingMode)
+    {
+        // Freeze the complete outgoing page, including its child controls.
+        transitionSnapshot = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+        transitionProgress = 0.0f;
+        transitionOffset = easy ? -(float) getWidth() : (float) getWidth();
+        transitionActive = !transitionSnapshot.isNull();
+    }
+
     easyMode = easy;
     const bool showUi = startupComplete;
     const bool showControls = showUi && !aboutOpen;
@@ -1222,6 +1232,31 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
         satTypeBoxes[(size_t) band].setVisible (satVisible);
     }
     resized();
+}
+
+void ZaagForgeAudioProcessorEditor::applyTransitionOffset()
+{
+    if (!transitionActive) return;
+    const float remaining = 1.0f - transitionProgress;
+    const int dx = (int) std::round (transitionOffset * remaining);
+    auto shift = [dx] (juce::Component& component)
+    {
+        component.setTopLeftPosition (component.getX() + dx, component.getY());
+    };
+    for (auto& control : controls)
+    {
+        shift (control->slider);
+        shift (control->choice);
+        shift (control->label);
+    }
+    for (int band = 0; band < 4; ++band)
+    {
+        shift (satBandLabels[(size_t) band]);
+        shift (satDriveSliders[(size_t) band]);
+        shift (satTypeBoxes[(size_t) band]);
+    }
+    shift (multibandToggle);
+    shift (footer);
 }
 
 void ZaagForgeAudioProcessorEditor::randomizeParameters()
@@ -1253,6 +1288,18 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         return;
     }
     ++animationFrame;
+    if (transitionActive)
+    {
+        transitionProgress = juce::jmin (1.0f, transitionProgress + 1.0f / 18.0f);
+        if (transitionProgress >= 1.0f)
+        {
+            transitionActive = false;
+            transitionSnapshot = {};
+            transitionOffset = 0.0f;
+        }
+        resized();
+        repaint();
+    }
     const float target = processor.parameters.getRawParameterValue ("output")->load();
     smoothedOutput += (target - smoothedOutput) * .12f;
 
@@ -1467,6 +1514,10 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
     g.fillAll (voidBlack);
+    juce::Graphics::ScopedSaveState pageState (g);
+    if (transitionActive)
+        g.addTransform (juce::AffineTransform::translation
+            (transitionOffset * (1.0f - transitionProgress), 0.0f));
 
     // Layered, distressed cemetery-metal backdrop.
     juce::ColourGradient bg (juce::Colour (0xff282315), 0, 0,
@@ -2215,6 +2266,20 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     }
 }
 
+void ZaagForgeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
+{
+    if (!transitionActive || transitionSnapshot.isNull())
+        return;
+
+    // The previous page glides out while the newly selected page enters.
+    const float eased = transitionProgress * transitionProgress
+                      * (3.0f - 2.0f * transitionProgress);
+    const float x = -transitionOffset * eased;
+    g.setOpacity (1.0f - eased);
+    g.drawImageAt (transitionSnapshot, (int) std::round (x), 0);
+    g.setOpacity (1.0f);
+}
+
 void ZaagForgeAudioProcessorEditor::resized()
 {
     const float W=(float)getWidth(), H=(float)getHeight();
@@ -2312,5 +2377,6 @@ void ZaagForgeAudioProcessorEditor::resized()
     proButton.setVisible (startupComplete && !aboutOpen);
     randomButton.setVisible (startupComplete && !aboutOpen);
     resetButton.setVisible (startupComplete && !aboutOpen);
+    applyTransitionOffset();
 }
 

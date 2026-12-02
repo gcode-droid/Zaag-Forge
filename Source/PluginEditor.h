@@ -9,6 +9,7 @@ public:
     explicit ZaagForgeAudioProcessorEditor (ZaagForgeAudioProcessor&);
     ~ZaagForgeAudioProcessorEditor() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
 
 private:
@@ -16,6 +17,7 @@ private:
     void randomizeParameters();
     void resetParameters();
     void setEasyMode (bool easy);
+    void applyTransitionOffset();
     void paintStartup (juce::Graphics&, float width, float height);
     void mouseUp (const juce::MouseEvent&) override;
 
@@ -49,6 +51,10 @@ private:
     bool easyMode = true;
     bool startupComplete = false;
     bool aboutOpen = false;
+    juce::Image transitionSnapshot;
+    float transitionProgress = 1.0f;
+    float transitionOffset = 0.0f;
+    bool transitionActive = false;
     int startupFrame = 0;
     int animationFrame = 0;
     float smoothedOutput = 0.0f;
