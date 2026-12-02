@@ -1011,9 +1011,36 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
                              juce::Colour (0xff050604), W, H, false);
     g.setGradientFill (bg);
     g.fillRect (getLocalBounds());
-    g.setOpacity (.30f);
+    g.setOpacity (.48f);
     g.drawImage (ZaagTextures::iron(), juce::Rectangle<float> (0.0f, 0.0f, W, H));
     g.setOpacity (1.0f);
+
+    // Heavy edge falloff and dirty, uneven light: the console should feel like
+    // an object photographed in a damp underground room, not a flat UI panel.
+    juce::ColourGradient vignette (juce::Colour (0xff000000).withAlpha (.02f), W*.5f, H*.42f,
+                                   juce::Colour (0xff000000).withAlpha (.76f), 0.0f, H*.5f, true);
+    g.setGradientFill (vignette);
+    g.fillRect (getLocalBounds());
+
+    // Long abrasion marks and oily stains break up the procedural iron grain.
+    for (int i=0; i<96; ++i)
+    {
+        const float x = (float)((i*313+71) % juce::jmax (1,getWidth()));
+        const float y = (float)((i*197+43) % juce::jmax (1,getHeight()));
+        const float len = 5.0f + (float)((i*29)%38);
+        const float alpha = .035f + (float)(i%5)*.012f;
+        g.setColour ((i%3==0 ? parchment : juce::Colour (0xff020201)).withAlpha (alpha));
+        g.drawLine (x,y,x+len,y+(float)((i%7)-3)*.24f,(i%4==0 ? 1.15f : .55f));
+    }
+    for (int i=0; i<28; ++i)
+    {
+        const float x = (float)((i*421+93) % juce::jmax (1,getWidth()));
+        const float y = (float)((i*263+37) % juce::jmax (1,getHeight()));
+        g.setColour (juce::Colour (0xff5b3210).withAlpha (.10f));
+        g.fillEllipse (x,y,8.0f+(i%5)*3.0f,3.0f+(i%3)*2.0f);
+        g.setColour (juce::Colour (0xffc18a36).withAlpha (.08f));
+        g.drawLine (x-2,y+1,x+7,y-1,.65f);
+    }
 
     // Stone and oxidised-metal grain: deterministic scratches, pits and dust.
     for (int i = 0; i < 1150; ++i)
@@ -1079,6 +1106,74 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (yellowDim.withAlpha (.17f)); g.strokePath (grave, juce::PathStrokeType (1));
     }
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
+
+    // A deeper cemetery mural continues behind the controls: distant stonework,
+    // crooked iron fencing, low fog and moonlit cloud bands at several depths.
+    const float muralTop = headerBottom + 3.0f;
+    const float muralBottom = H * .835f;
+    juce::ColourGradient cemeteryHaze (juce::Colour (0xff8c7136).withAlpha (.105f),
+                                       W*.73f, muralTop+20.0f,
+                                       juce::Colour (0xff030403).withAlpha (.02f),
+                                       W*.34f, muralBottom, false);
+    g.setGradientFill (cemeteryHaze);
+    g.fillRect (juce::Rectangle<float> (14.0f,muralTop,W-28.0f,muralBottom-muralTop));
+
+    // Broken cloud wisps catch the cold moonlight; each layer fades into soot.
+    for (int layer=0; layer<5; ++layer)
+    {
+        juce::Path cloud;
+        const float cy = muralTop + 28.0f + layer*31.0f;
+        cloud.startNewSubPath (W*.22f,cy);
+        cloud.cubicTo (W*.34f,cy-17.0f-layer*2.0f,W*.40f,cy+13.0f,W*.53f,cy-3.0f);
+        cloud.cubicTo (W*.66f,cy-22.0f,W*.75f,cy+10.0f,W*.91f,cy-8.0f);
+        g.setColour (juce::Colour (0xff9b8654).withAlpha (.025f+layer*.006f));
+        g.strokePath (cloud,juce::PathStrokeType (8.0f+layer*2.0f,
+                                                  juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+        g.setColour (juce::Colour (0xffd6c18a).withAlpha (.025f));
+        g.strokePath (cloud,juce::PathStrokeType (1.0f));
+    }
+
+    // Distant headstones use actual stone grain and chipped silhouettes.
+    for (int i=0; i<19; ++i)
+    {
+        const float x = W*.035f + (float)((i*173)%juce::jmax (1,(int)(W*.91f)));
+        const float h = 24.0f + (float)((i*31)%43);
+        const float w = 15.0f + (float)(i%5)*3.0f;
+        const float y = muralTop + 83.0f + (float)((i*19)%37);
+        drawGrave (g,x,y,w,h,.22f+(float)(i%4)*.035f);
+    }
+
+    // A crooked iron fence recedes into the fog along the cemetery ridge.
+    const float fenceY = muralBottom - 16.0f;
+    g.setColour (juce::Colour (0xff020302).withAlpha (.78f));
+    g.drawLine (W*.025f,fenceY,W*.975f,fenceY,3.0f);
+    g.setColour (juce::Colour (0xff80632c).withAlpha (.22f));
+    g.drawLine (W*.025f,fenceY-1.0f,W*.975f,fenceY-1.0f,.8f);
+    for (int i=0; i<47; ++i)
+    {
+        const float x = W*.025f + i*(W*.95f/46.0f);
+        const float top = fenceY - 17.0f - (float)((i*13)%12);
+        juce::Path spike;
+        spike.startNewSubPath (x-3.0f,fenceY);
+        spike.lineTo (x,top);
+        spike.lineTo (x+3.0f,fenceY);
+        g.setColour (juce::Colour (0xff020302).withAlpha (.72f));
+        g.strokePath (spike,juce::PathStrokeType (1.8f));
+        g.drawLine (x,fenceY-4.0f,x,fenceY+2.0f,1.4f);
+    }
+
+    // Ground fog rolls across the lower edge in overlapping, translucent layers.
+    for (int i=0; i<7; ++i)
+    {
+        const float x = (float)((i*239+37)%juce::jmax (1,getWidth()));
+        const float y = muralBottom - 35.0f + (float)((i*17)%19);
+        juce::ColourGradient mist (juce::Colour (0xffa18b5b).withAlpha (.075f),
+                                   x,y,juce::Colour (0xff11120d).withAlpha (0.0f),
+                                   x+W*.22f,y+8.0f,false);
+        g.setGradientFill (mist);
+        g.fillEllipse (x-W*.08f,y-10.0f,W*.28f,24.0f);
+    }
 
     // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
     // Slow, deliberate keeper nod: a weighted downstroke, a short recovery,
@@ -1178,11 +1273,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff090905)); g.fillRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f));
     g.setColour (yellowDim.withAlpha (.65f)); g.drawRect (juce::Rectangle<float> (14.0f, H*.84f, W-28.0f, H*.145f), 1.0f);
 
-    // Engraved labels under each actual interactive tombstone.
-    g.setColour (yellow.withAlpha (.9f));
-    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
-    const std::array<const char*,9> labels { "PITCH", "DROP", "PUNCH", "DECAY",
-                                               "DISTORTION", "FOLD", "SUB", "FILTER", "OUTPUT" };
+    // Control captions are rendered by their JUCE Label components only.
+    // Drawing a second copy here caused the lower-row lettering to collide.
     const float margin = W*.035f, gap = W*.012f;
     const float cell = (W-2*margin-8*gap)/9.0f;
     const float topY = H*.215f, bottomY = H*.575f;
@@ -1223,8 +1315,6 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
             drawStoneCrack (g, x+cell*.17f, y+h*.30f, h*.36f, i==3 || i==8);
             drawStoneCrack (g, x+cell*.83f, y+h*.52f, h*.24f, i==0 || i==5);
         }
-        g.setColour (yellowHot);
-        g.drawText (labels[(size_t)i], (int)x, (int)(y+h-18), (int)cell, 15, juce::Justification::centred);
     }
 
     // Footer ornament and animated output readout.
