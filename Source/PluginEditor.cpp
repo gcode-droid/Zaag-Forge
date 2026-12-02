@@ -797,13 +797,38 @@ public:
             g.drawEllipse (cx-r*1.10f, cy-r*1.10f, r*2.20f, r*2.20f, 2.0f);
         }
 
-        // Deep cast shadow, rough stone body and a double-cut bevel.
+        // Deep cast shadow and a visible stone side-wall: the control is a
+        // physical slab seated above the console, not a flat icon.
         g.setColour (juce::Colour (0xff020201));
-        g.fillPath (tomb, juce::AffineTransform::translation (1.5f, 5.0f));
-        juce::ColourGradient body (juce::Colour (0xff75613a), cx-r, top,
+        g.fillPath (tomb, juce::AffineTransform::translation (2.0f, 6.0f));
+        juce::ColourGradient sideFace (juce::Colour (0xff51452b), cx-r, top+r*.18f,
+                                       juce::Colour (0xff050604), cx+r, cy+r+5.0f, false);
+        g.setGradientFill (sideFace);
+        g.fillPath (tomb, juce::AffineTransform::translation (1.6f, 3.8f));
+        g.setColour (juce::Colour (0xff010201).withAlpha (.9f));
+        g.strokePath (tomb, juce::PathStrokeType (2.4f),
+                      juce::AffineTransform::translation (1.6f, 3.8f));
+
+        juce::ColourGradient body (juce::Colour (0xff8a7548), cx-r, top,
                                    juce::Colour (0xff080805), cx+r, cy+r, false);
         g.setGradientFill (body); g.fillPath (tomb);
-        ZaagTextures::drawInPath (g, tomb, ZaagTextures::stone(), { cx-r, top, r*2.0f, r*2.0f }, .96f);
+        ZaagTextures::drawInPath (g, tomb, ZaagTextures::stone(), { cx-r, top, r*2.0f, r*2.0f }, .98f);
+
+        // A split bevel catches the upper-left light and falls into soot on the
+        // lower-right edge, giving the carved slab a real machined perimeter.
+        juce::Path upperBevel;
+        upperBevel.startNewSubPath (cx, top+r*.10f);
+        upperBevel.lineTo (cx-r*.68f, top+r*.42f);
+        upperBevel.lineTo (cx-r*.68f, cy+r*.68f);
+        g.setColour (juce::Colour (0xffffe8a0).withAlpha (.24f));
+        g.strokePath (upperBevel, juce::PathStrokeType (1.35f));
+        juce::Path lowerBevel;
+        lowerBevel.startNewSubPath (cx+r*.68f, top+r*.42f);
+        lowerBevel.lineTo (cx+r*.68f, cy+r*.72f);
+        lowerBevel.lineTo (cx+r*.43f, cy+r*.91f);
+        lowerBevel.lineTo (cx-r*.43f, cy+r*.91f);
+        g.setColour (juce::Colour (0xff010201).withAlpha (.9f));
+        g.strokePath (lowerBevel, juce::PathStrokeType (2.0f));
 
         juce::Path bevel;
         bevel.startNewSubPath (cx, top+r*.10f);
@@ -839,6 +864,8 @@ public:
             g.setColour (juce::Colour (0xff080704).withAlpha (.62f));
             g.drawLine (xx, yy, xx-sx*r*.045f, yy+r*.035f, .8f);
         }
+        drawRivet (g, cx-r*.53f, top+r*.49f, r*.043f);
+        drawRivet (g, cx+r*.53f, top+r*.49f, r*.043f);
         drawRivet (g, cx-r*.53f, cy+r*.70f, r*.055f);
         drawRivet (g, cx+r*.53f, cy+r*.70f, r*.055f);
 
@@ -995,13 +1022,39 @@ public:
                                bool over, bool down) override
     {
         auto r = b.getLocalBounds().toFloat().reduced (1.0f);
-        g.setColour (voidBlack); g.fillRoundedRectangle (r, 5.0f);
-        g.setColour (over || down ? yellowHot : yellowDim);
-        g.drawRoundedRectangle (r, 5.0f, 1.5f);
+        const auto face = r.reduced (1.0f);
+        // Button caps are cast-metal switch plates with a recessed centre.
+        g.setColour (juce::Colour (0xff010201).withAlpha (.96f));
+        g.fillRoundedRectangle (r.translated (1.5f, 2.8f), 5.0f);
+        juce::ColourGradient housing (juce::Colour (0xff5a4a2d), r.getX(), r.getY(),
+                                      juce::Colour (0xff080906), r.getRight(), r.getBottom(), false);
+        g.setGradientFill (housing);
+        g.fillRoundedRectangle (r, 5.0f);
+        g.setColour (juce::Colour (0xffb18a3d).withAlpha (.48f));
+        g.drawRoundedRectangle (r.reduced (.5f), 4.5f, 1.0f);
+        juce::ColourGradient inset (juce::Colour (0xff090a07), face.getX(), face.getY(),
+                                    juce::Colour (0xff242013), face.getRight(), face.getBottom(), false);
+        g.setGradientFill (inset);
+        g.fillRoundedRectangle (face.reduced (2.0f), 3.5f);
+        g.setColour (juce::Colour (0xff020302).withAlpha (.95f));
+        g.drawRoundedRectangle (face.reduced (2.0f), 3.5f, 1.2f);
+        g.setColour (juce::Colour (0xffffe4a0).withAlpha (over || down ? .46f : .18f));
+        g.drawLine (face.getX()+6.0f, face.getY()+2.0f,
+                    face.getRight()-6.0f, face.getY()+2.0f, .8f);
+        g.setColour (juce::Colour (0xff000000).withAlpha (.78f));
+        g.drawLine (face.getX()+6.0f, face.getBottom()-2.0f,
+                    face.getRight()-6.0f, face.getBottom()-2.0f, 1.0f);
         if (b.getToggleState() || down)
         {
-            g.setColour (yellow.withAlpha (.18f)); g.fillRoundedRectangle (r.reduced (2), 4.0f);
+            g.setColour (yellow.withAlpha (.20f));
+            g.fillRoundedRectangle (face.reduced (3.0f).translated (0.0f, down ? 1.0f : 0.0f), 3.0f);
+            g.setColour (yellowHot.withAlpha (.34f));
+            g.drawRoundedRectangle (face.reduced (3.0f), 3.0f, .8f);
         }
+        // Tiny corner screw heads reinforce the industrial switch cassette.
+        const float screw = juce::jlimit (1.25f, 2.0f, r.getHeight()*.085f);
+        drawRivet (g, r.getX()+5.0f, r.getCentreY(), screw);
+        drawRivet (g, r.getRight()-5.0f, r.getCentreY(), screw);
     }
 };
 }
@@ -2079,6 +2132,18 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (yellow.withAlpha (.12f));
         for (int i=1; i<12; ++i) g.drawVerticalLine ((int)(r.getX()+r.getWidth()*i/12), r.getY(), r.getBottom());
         for (int i=1; i<6; ++i) g.drawHorizontalLine ((int)(r.getY()+r.getHeight()*i/6), r.getX(), r.getRight());
+
+        // The oscilloscope glass has a faint smoked-metal contamination layer:
+        // grain and corrosion sit beneath the live signal, never over it.
+        g.setOpacity (.16f);
+        g.drawImage (ZaagTextures::iron(), r);
+        g.setOpacity (1.0f);
+        juce::ColourGradient glassFalloff (juce::Colour (0xff000000).withAlpha (.02f),
+                                            r.getCentreX(), r.getY(),
+                                            juce::Colour (0xff000000).withAlpha (.34f),
+                                            r.getCentreX(), r.getBottom(), false);
+        g.setGradientFill (glassFalloff);
+        g.fillRoundedRectangle (r, 4.0f);
 
         if (spectrum)
         {
