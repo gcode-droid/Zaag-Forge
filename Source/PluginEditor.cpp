@@ -993,7 +993,7 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
                     const int octave = 2 + (int) std::floor (st / 12.0);
                     const juce::String sign = st > 0 ? "+" : "";
                     return juce::String (notes[note]) + juce::String (octave)
-                         + "  (" + sign + juce::String (st, 2) + " st)";
+                         + "  (" + sign + juce::String ((double) st, 2) + " st)";
                 };
                 c.slider.valueFromTextFunction = [] (const juce::String& text)
                 {
