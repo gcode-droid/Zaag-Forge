@@ -168,7 +168,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     // Long-handled cemetery shovel, planted firmly beside the keeper.
     juce::Path shaft;
     shaft.startNewSubPath (cx+s*49, groundY-s*4);
-    shaft.lineTo (cx+s*83, groundY-s*158);
+    shaft.lineTo (cx+s*60, groundY-s*158);
     shaft.applyTransform (juce::AffineTransform::rotation (shovelAngle, cx+s*50, groundY-s*100));
     g.setColour (black);
     g.strokePath (shaft, juce::PathStrokeType (s*7.0f, juce::PathStrokeType::curved,
@@ -180,25 +180,25 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     g.strokePath (shaft, juce::PathStrokeType (s*.8f));
 
     juce::Path blade;
-    blade.startNewSubPath (cx+s*73, groundY-s*159);
-    blade.lineTo (cx+s*94, groundY-s*165);
-    blade.lineTo (cx+s*111, groundY-s*133);
-    blade.quadraticTo (cx+s*112, groundY-s*126, cx+s*103, groundY-s*123);
-    blade.lineTo (cx+s*79, groundY-s*129);
+    blade.startNewSubPath (cx+s*32, groundY-s*18);
+    blade.lineTo (cx+s*49, groundY-s*26);
+    blade.lineTo (cx+s*66, groundY-s*18);
+    blade.lineTo (cx+s*62, groundY+s*1);
+    blade.quadraticTo (cx+s*49, groundY+s*9, cx+s*36, groundY+s*1);
     blade.closeSubPath();
     blade.applyTransform (juce::AffineTransform::rotation (shovelAngle, cx+s*50, groundY-s*100));
-    juce::ColourGradient iron (steelHi, cx+s*78, groundY-s*164,
-                               juce::Colour (0xff282923), cx+s*108, groundY-s*126, false);
+    juce::ColourGradient iron (steelHi, cx+s*34, groundY-s*20,
+                               juce::Colour (0xff282923), cx+s*63, groundY+s*3, false);
     g.setGradientFill (iron); g.fillPath (blade);
     g.setColour (black); g.strokePath (blade, juce::PathStrokeType (s*2.0f));
     g.setColour (steelHi.withAlpha (.65f));
-    g.drawLine (cx+s*82, groundY-s*155, cx+s*99, groundY-s*132, s*.9f);
+    g.drawLine (cx+s*39, groundY-s*17, cx+s*59, groundY-s*17, s*.9f);
     g.setColour (juce::Colour (0xff4c4a40));
-    g.drawLine (cx+s*86, groundY-s*151, cx+s*103, groundY-s*136, s*.7f);
+    g.drawLine (cx+s*43, groundY-s*12, cx+s*57, groundY-s*12, s*.7f);
 
     // The keeper throws his weight into the strike; the shovel remains hinged
     // at the gripping hand while the torso and arms lunge forward.
-    g.saveState();
+    juce::Graphics::ScopedSaveState bodyState (g);
     g.addTransform (juce::AffineTransform::rotation (bodyLean, cx, groundY-s*64.0f));
 
     // Heavy boots and a broad, weather-beaten coat.
@@ -574,7 +574,6 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     // Ragged coat hem and a faint ground shadow anchor the figure in the scene.
     g.setColour (juce::Colour (0xff020302).withAlpha (.75f));
     g.fillEllipse (cx-s*72, groundY-s*5, s*155, s*10);
-    g.restoreState();
 }
 
 void drawGrave (juce::Graphics& g, float x, float y, float w, float h, float alpha)
@@ -1296,14 +1295,15 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
     const float slam = juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f) / 5.0f);
     const float settle = juce::jlimit (0.0f, 1.0f, (startupFrame-128.0f) / 22.0f);
     const float slamEase = slam*slam*(3.0f-2.0f*slam);
-    const float shovelAngle = startupFrame < 100 ? -.82f
-        : (startupFrame < 117 ? juce::jmap (slamEase, -.82f, 1.02f)
-        : (startupFrame < 128 ? 1.02f : juce::jmap (settle, 1.02f, .43f)));
-    const float impactPulse = startupFrame >= 112 && startupFrame <= 130
-        ? std::sin (juce::MathConstants<float>::pi * juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f)/18.0f)) : 0.0f;
-    const float bodyLean = .16f * impactPulse + (startupFrame >= 117 && startupFrame < 124 ? -.035f : 0.0f);
-    const float headSnap = startupFrame >= 112 && startupFrame <= 126
-        ? .18f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-112.0f)/14.0f)) : 0.0f;
+    const float shovelAngle = startupFrame < 100 ? 1.35f
+        : (startupFrame < 112 ? juce::jmap (windUp, 1.35f, 1.48f)
+        : (startupFrame < 117 ? juce::jmap (slamEase, 1.48f, .02f)
+        : (startupFrame < 128 ? .02f : juce::jmap (settle, .02f, 0.0f))));
+    const float impactPulse = startupFrame >= 117 && startupFrame <= 130
+        ? 1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-117.0f)/13.0f) : 0.0f;
+    const float bodyLean = .17f * impactPulse - (startupFrame >= 117 && startupFrame < 122 ? .045f : 0.0f);
+    const float headSnap = startupFrame >= 117 && startupFrame <= 130
+        ? .22f * (1.0f-juce::jlimit (0.0f, 1.0f, (startupFrame-117.0f)/13.0f)) : 0.0f;
     drawGravekeeper (g, W*.5f-35.0f, H*.755f, 1.45f, headSnap, shovelAngle, bodyLean);
 
     // Hard impact: a sharp ground flash, kicked-up soil and long directional debris.
@@ -1312,7 +1312,7 @@ void ZaagForgeAudioProcessorEditor::paintStartup (juce::Graphics& g, float W, fl
         const float age = (startupFrame-116.0f) / 34.0f;
         const float impact = 1.0f-age;
         const float cx = W*.5f + 1.45f*50.0f;
-        const float cy = H*.755f - 1.45f*4.0f;
+        const float cy = H*.755f - 1.45f*2.0f;
         g.setColour (yellowHot.withAlpha (.24f*impact));
         g.fillEllipse (cx-78.0f, cy-7.0f, 156.0f, 14.0f);
         juce::Path splitSoil;
