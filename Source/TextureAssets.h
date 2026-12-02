@@ -95,7 +95,7 @@ namespace ZaagTextures
                     green = value * .99f + damp * 3.8f;
                     blue = value * .78f + damp * 1.8f;
                 }
-                else // blackened, brushed iron with rust freckles and worn scratches
+                else if (style == 1) // blackened, brushed iron with rust freckles and worn scratches
                 {
                     const float broad = detail::fbm (fx * .009f, fy * .009f, seed + 13);
                     const float brush = detail::noise (fx * .055f, fy * .72f, seed + 29);
@@ -112,6 +112,22 @@ namespace ZaagTextures
                     red = value * 1.32f + rustMask * 27.0f;
                     green = value * 1.05f + rustMask * 12.0f;
                     blue = value * .72f + rustMask * 3.0f;
+                }
+                else // aged brass: directional brushing, oxidation blooms and tarnished pits
+                {
+                    const float broad = detail::fbm (fx * .012f, fy * .012f, seed + 131);
+                    const float brush = detail::noise (fx * .48f, fy * .035f, seed + 137);
+                    const float grain = detail::hash (x, y, seed + 149);
+                    const float oxidation = juce::jlimit (0.0f, 1.0f,
+                        (detail::fbm (fx * .026f, fy * .026f, seed + 157) - .61f) * 4.2f);
+                    float value = 48.0f + broad * 28.0f + brush * 17.0f
+                                + (grain - .5f) * 12.0f - oxidation * 13.0f;
+                    const float scratch = detail::noise (fx * .18f, fy * .012f, seed + 163);
+                    if (scratch > .79f && grain > .58f) value += 12.0f;
+                    if (detail::hash (x / 4, y / 4, seed + 173) > .989f) value -= 18.0f;
+                    red = value * 1.24f + oxidation * 12.0f;
+                    green = value * .91f + oxidation * 13.0f;
+                    blue = value * .53f + oxidation * 5.0f;
                 }
 
                 image.setPixelAt (x, y, juce::Colour::fromRGB (detail::channel (red),
@@ -130,6 +146,12 @@ namespace ZaagTextures
     inline const juce::Image& iron()
     {
         static const juce::Image image = makeTexture (1);
+        return image;
+    }
+
+    inline const juce::Image& bronze()
+    {
+        static const juce::Image image = makeTexture (2);
         return image;
     }
 
