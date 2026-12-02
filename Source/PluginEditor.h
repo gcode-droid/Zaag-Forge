@@ -51,7 +51,12 @@ private:
     bool easyMode = true;
     bool startupComplete = false;
     bool aboutOpen = false;
-    juce::Image transitionSnapshot;
+    struct TransitionItem
+    {
+        juce::Image image;
+        juce::Rectangle<int> bounds;
+    };
+    std::vector<TransitionItem> transitionItems;
     float transitionProgress = 1.0f;
     float transitionOffset = 0.0f;
     bool transitionActive = false;

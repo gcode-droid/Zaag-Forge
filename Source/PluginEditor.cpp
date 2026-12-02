@@ -1197,11 +1197,33 @@ void ZaagForgeAudioProcessorEditor::setEasyMode (bool easy)
     const bool changingMode = startupComplete && !aboutOpen && easy != easyMode;
     if (changingMode)
     {
-        // Freeze the complete outgoing page, including its child controls.
-        transitionSnapshot = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+        // Snapshot only the outgoing workbench controls. The cemetery backdrop,
+        // frame, title and mode buttons remain live and perfectly stationary.
+        transitionItems.clear();
+        auto capture = [this] (juce::Component& component)
+        {
+            if (! component.isVisible() || component.getWidth() <= 0 || component.getHeight() <= 0)
+                return;
+            auto image = component.createComponentSnapshot (component.getLocalBounds(), true, 1.0f);
+            if (! image.isNull())
+                transitionItems.push_back ({ std::move (image), component.getBounds() });
+        };
+        for (auto& control : controls)
+        {
+            capture (control->slider);
+            capture (control->choice);
+            capture (control->label);
+        }
+        capture (multibandToggle);
+        for (int band = 0; band < 4; ++band)
+        {
+            capture (satBandLabels[(size_t) band]);
+            capture (satDriveSliders[(size_t) band]);
+            capture (satTypeBoxes[(size_t) band]);
+        }
         transitionProgress = 0.0f;
         transitionOffset = easy ? -(float) getWidth() : (float) getWidth();
-        transitionActive = !transitionSnapshot.isNull();
+        transitionActive = ! transitionItems.empty();
     }
 
     easyMode = easy;
@@ -1256,7 +1278,6 @@ void ZaagForgeAudioProcessorEditor::applyTransitionOffset()
         shift (satTypeBoxes[(size_t) band]);
     }
     shift (multibandToggle);
-    shift (footer);
 }
 
 void ZaagForgeAudioProcessorEditor::randomizeParameters()
@@ -1294,7 +1315,7 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
         if (transitionProgress >= 1.0f)
         {
             transitionActive = false;
-            transitionSnapshot = {};
+            transitionItems.clear();
             transitionOffset = 0.0f;
         }
         resized();
@@ -1514,10 +1535,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         return;
     }
     g.fillAll (voidBlack);
-    juce::Graphics::ScopedSaveState pageState (g);
-    if (transitionActive)
-        g.addTransform (juce::AffineTransform::translation
-            (transitionOffset * (1.0f - transitionProgress), 0.0f));
+    // The cemetery scene is the fixed chassis. Only workbench controls
+    // are animated; the backdrop, gravekeeper and outer frame never translate.
 
     // Layered, distressed cemetery-metal backdrop.
     juce::ColourGradient bg (juce::Colour (0xff282315), 0, 0,
@@ -2268,15 +2287,20 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
 void ZaagForgeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 {
-    if (!transitionActive || transitionSnapshot.isNull())
+    if (! transitionActive || transitionItems.empty())
         return;
 
-    // The previous page glides out while the newly selected page enters.
+    // Old controls leave in the opposite direction to the incoming controls.
+    // Drawing only their individual snapshots prevents the background from
+    // being duplicated, ghosted or dragged along with the animation.
     const float eased = transitionProgress * transitionProgress
                       * (3.0f - 2.0f * transitionProgress);
     const float x = -transitionOffset * eased;
     g.setOpacity (1.0f - eased);
-    g.drawImageAt (transitionSnapshot, (int) std::round (x), 0);
+    for (const auto& item : transitionItems)
+        g.drawImageAt (item.image,
+                       item.bounds.getX() + (int) std::round (x),
+                       item.bounds.getY());
     g.setOpacity (1.0f);
 }
 
