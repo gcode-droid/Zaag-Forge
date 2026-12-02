@@ -33,7 +33,7 @@ private:
         bool isChoice = false;
         bool advanced = false;
     };
-    std::array<std::unique_ptr<Control>, 23> controls;
+    std::array<std::unique_ptr<Control>, 30> controls;
     std::array<juce::GroupComponent, 9> modules;
     std::array<juce::Label, 9> moduleNotes;
     juce::Label title, subtitle, footer;
