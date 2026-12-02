@@ -224,6 +224,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     // Neck and hood rise from the coat; the face remains completely anonymous.
     juce::Path hood;
     hood.addEllipse (cx-s*31, groundY-s*157, s*62, s*70);
+    hood.applyTransform (headTransform);
     juce::ColourGradient hoodShade (juce::Colour (0xff292a24), cx-s*25, groundY-s*157,
                                     black, cx+s*28, groundY-s*91, false);
     g.setGradientFill (hoodShade); g.fillPath (hood);
@@ -451,6 +452,7 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     brimUnder.startNewSubPath (cx-s*59, groundY-s*150);
     brimUnder.quadraticTo (cx-s*29, groundY-s*143, cx, groundY-s*147);
     brimUnder.quadraticTo (cx+s*31, groundY-s*143, cx+s*59, groundY-s*150);
+    brimUnder.applyTransform (headTransform);
     g.setColour (juce::Colour (0xff010202).withAlpha (.92f));
     g.strokePath (brimUnder, juce::PathStrokeType (s*2.4f));
     g.setColour (juce::Colour (0xff777467).withAlpha (.42f));
@@ -461,8 +463,11 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
         {
             const float px = cx + side*s*(43.0f+i*4.0f);
             const float py = groundY-s*(155.0f+(i%2)*1.5f);
+            juce::Path eyeletDot;
+            eyeletDot.addEllipse (px, py, s*1.8f, s*1.8f);
+            eyeletDot.applyTransform (headTransform);
             g.setColour (juce::Colour (0xff777467).withAlpha (.48f));
-            g.fillEllipse (px, py, s*1.8f, s*1.8f);
+            g.fillPath (eyeletDot);
         }
     }
     // Mask: a continuous, featureless black face covering with a shaped nose bridge.
@@ -1062,8 +1067,13 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff080805)); g.fillRect (juce::Rectangle<float> (14.0f, headerBottom-7.0f, W-28.0f, 12.0f));
 
     // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
-    const float floatBob = std::sin (animationFrame * .045f) * 1.2f;
-    const float nod = std::sin (animationFrame * .13f) * .095f;
+    // Slow, deliberate keeper nod: a weighted downstroke, a short recovery,
+    // and a restrained counter-motion. The head pauses near neutral between nods.
+    const float keeperPhase = animationFrame * .075f;
+    const float nod = std::sin (keeperPhase) * .105f
+                    + std::sin (keeperPhase * 2.0f) * .022f;
+    const float floatBob = std::sin (animationFrame * .038f) * .65f
+                         + std::sin (keeperPhase) * .28f;
     drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod);
 
     // Header typography and top-right mode/action buttons.
