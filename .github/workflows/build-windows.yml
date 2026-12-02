@@ -1,0 +1,66 @@
+name: Build Windows VST3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, feature/zaag-loopa-redesign ]
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      ZAAG_DIAG_PATH: \${{ github.workspace }}\zaag_forge_editor_diag.txt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target ZAAG_LOOPA_VST3 --parallel
+
+      - name: Package plugin
+        shell: pwsh
+        run: |
+          $plugin = Get-ChildItem -Path build -Directory -Filter "ZAAG LOOPA.vst3" -Recurse | Select-Object -First 1
+          if (-not $plugin) { throw "VST3 bundle not found after build" }
+          Compress-Archive -Path $plugin.FullName -DestinationPath "ZAAG_LOOPA_Windows_x64_VST3.zip" -Force
+
+      - name: Validate VST3 with pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive -Path pluginval.zip -DestinationPath pluginval -Force
+          $pluginval = Get-ChildItem -Path pluginval -Filter "pluginval.exe" -Recurse | Select-Object -First 1
+          if (-not $pluginval) { throw "pluginval.exe not found" }
+          $plugin = Get-ChildItem -Path build -Directory -Filter "ZAAG LOOPA.vst3" -Recurse | Select-Object -First 1
+          if (-not $plugin) { throw "VST3 bundle not found for validation" }
+
+          $stdout = Join-Path $env:RUNNER_TEMP "pluginval-stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "pluginval-stderr.txt"
+          $arguments = '--strictness-level 5 "' + $plugin.FullName + '"'
+          $process = Start-Process -FilePath $pluginval.FullName -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          Write-Host "pluginval process exit code: $($process.ExitCode)"
+          if ($process.ExitCode -ne 0) { throw "pluginval validation failed with exit code $($process.ExitCode)" }
+
+      - name: Upload editor diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZAAG-LOOPA-editor-diagnostics
+          path: \${{ github.workspace }}\zaag_forge_editor_diag.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload VST3 artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZAAG-LOOPA-Windows-x64-VST3
+          path: ZAAG_LOOPA_Windows_x64_VST3.zip
+          if-no-files-found: warn
+          retention-days: 14
