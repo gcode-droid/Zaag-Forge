@@ -52,7 +52,8 @@ ZaagForgeAudioProcessor::APVTS::ParameterLayout ZaagForgeAudioProcessor::createP
         p.push_back (std::make_unique<juce::AudioParameterChoice> (id, name, choices, 0));
     };
 
-    add ("pitch", "PITCH", 30.0f, 100.0f, 48.0f, 0.1f);
+    // Pitch is a semitone offset from C2: 0 st = C, +/-1 = adjacent notes.
+    add ("pitch", "PITCH", -24.0f, 24.0f, 0.0f, 1.0f);
     add ("drop", "PITCH DROP", 0.0f, 48.0f, 30.0f, 0.1f);
     add ("punch", "PUNCH", 0.0f, 1.0f, 0.72f, 0.001f);
     add ("decay", "DECAY", 0.15f, 2.5f, 0.85f, 0.001f);
@@ -153,7 +154,7 @@ float ZaagForgeAudioProcessor::renderSample()
     const float lfoValue = oscillatorWave (modulationLfoPhase, lfoWave) * lfoDepth;
     switch (lfoTarget)
     {
-        case 1: pitch = juce::jlimit (30.0f, 100.0f, pitch + lfoValue * 12.0f); break;
+        case 1: pitch = juce::jlimit (-24.0f, 24.0f, pitch + lfoValue * 12.0f); break;
         case 2: grit = juce::jlimit (0.0f, 1.0f, grit + lfoValue * 0.5f); break;
         case 3: fold = juce::jlimit (0.0f, 1.0f, fold + lfoValue * 0.5f); break;
         case 4: tail = juce::jlimit (0.0f, 1.0f, tail + lfoValue * 0.5f); break;
@@ -172,8 +173,11 @@ float ZaagForgeAudioProcessor::renderSample()
     const float env = (float) std::exp (-t * (4.8 / decay));
     const float bodyEnv = (float) std::exp (-t * (10.0 / (0.18 + punch * 0.45)));
     const float pitchEnv = (float) std::exp (-t * (24.0 / (0.035 + punch * 0.055)));
-    const double baseHz = pitch * std::pow (2.0, (currentNote - 36.0) / 24.0);
-    const double hz = juce::jlimit (24.0, 700.0, baseHz * std::pow (2.0, (drop * pitchEnv) / 12.0));
+    // C2 (MIDI 36) is the reference note. Every MIDI key and pitch-fader
+    // increment moves by exactly one equal-tempered semitone.
+    const double baseHz = 65.40639132514966 * std::pow (2.0, pitch / 12.0);
+    const double midiHz = baseHz * std::pow (2.0, (currentNote - 36.0) / 12.0);
+    const double hz = juce::jlimit (24.0, 700.0, midiHz * std::pow (2.0, (drop * pitchEnv) / 12.0));
 
     // OSC 2 is the FM modulator; its output can also be mixed into the audible signal.
     const double osc2Hz = juce::jlimit (5.0, sr * 0.45, hz * (double) osc2Tune);
