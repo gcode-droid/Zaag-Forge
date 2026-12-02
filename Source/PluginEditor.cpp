@@ -291,6 +291,154 @@ void drawGravekeeper (juce::Graphics& g, float cx, float groundY, float s, float
     eyelet.applyTransform (headTransform);
     g.setColour (edge.withAlpha (.72f)); g.fillPath (eyelet);
 
+    // Layered workwear: raised collar, lapels, seams and worn fabric folds.
+    juce::Path collar;
+    collar.startNewSubPath (cx-s*27, groundY-s*112);
+    collar.lineTo (cx-s*18, groundY-s*130);
+    collar.lineTo (cx-s*5, groundY-s*113);
+    collar.lineTo (cx+s*8, groundY-s*132);
+    collar.lineTo (cx+s*27, groundY-s*111);
+    collar.lineTo (cx+s*12, groundY-s*98);
+    collar.lineTo (cx-s*11, groundY-s*98);
+    collar.closeSubPath();
+    g.setColour (juce::Colour (0xff202119));
+    g.fillPath (collar);
+    g.setColour (juce::Colour (0xff6b6652).withAlpha (.38f));
+    g.strokePath (collar, juce::PathStrokeType (s*1.0f));
+
+    juce::Path leftLapel, rightLapel;
+    leftLapel.startNewSubPath (cx-s*25, groundY-s*108);
+    leftLapel.lineTo (cx-s*7, groundY-s*91);
+    leftLapel.lineTo (cx-s*15, groundY-s*70);
+    leftLapel.lineTo (cx-s*34, groundY-s*96);
+    leftLapel.closeSubPath();
+    rightLapel.startNewSubPath (cx+s*25, groundY-s*108);
+    rightLapel.lineTo (cx+s*7, groundY-s*91);
+    rightLapel.lineTo (cx+s*16, groundY-s*69);
+    rightLapel.lineTo (cx+s*34, groundY-s*96);
+    rightLapel.closeSubPath();
+    g.setColour (juce::Colour (0xff1d1e18)); g.fillPath (leftLapel); g.fillPath (rightLapel);
+    g.setColour (juce::Colour (0xff77705a).withAlpha (.42f));
+    g.strokePath (leftLapel, juce::PathStrokeType (s*.8f));
+    g.strokePath (rightLapel, juce::PathStrokeType (s*.8f));
+
+    // Deep folds catch a little moonlight; the opposite edges disappear into shadow.
+    juce::Path fabricFolds;
+    fabricFolds.startNewSubPath (cx-s*43, groundY-s*83);
+    fabricFolds.quadraticTo (cx-s*29, groundY-s*66, cx-s*38, groundY-s*31);
+    fabricFolds.startNewSubPath (cx-s*17, groundY-s*87);
+    fabricFolds.quadraticTo (cx-s*8, groundY-s*57, cx-s*19, groundY-s*12);
+    fabricFolds.startNewSubPath (cx+s*13, groundY-s*86);
+    fabricFolds.quadraticTo (cx+s*6, groundY-s*55, cx+s*19, groundY-s*13);
+    fabricFolds.startNewSubPath (cx+s*43, groundY-s*78);
+    fabricFolds.quadraticTo (cx+s*30, groundY-s*55, cx+s*42, groundY-s*29);
+    g.setColour (juce::Colour (0xff777263).withAlpha (.28f));
+    g.strokePath (fabricFolds, juce::PathStrokeType (s*1.15f));
+    g.setColour (juce::Colour (0xff020302).withAlpha (.65f));
+    g.drawLine (cx-s*29, groundY-s*57, cx-s*23, groundY-s*21, s*2.0f);
+    g.drawLine (cx+s*29, groundY-s*61, cx+s*34, groundY-s*25, s*1.8f);
+
+    // A battered utility strap and small brass fastening across the chest.
+    juce::Path strap;
+    strap.startNewSubPath (cx-s*27, groundY-s*101);
+    strap.lineTo (cx+s*24, groundY-s*54);
+    g.setColour (black); g.strokePath (strap, juce::PathStrokeType (s*7.0f));
+    g.setColour (juce::Colour (0xff51452b)); g.strokePath (strap, juce::PathStrokeType (s*3.1f));
+    g.setColour (edge.withAlpha (.7f));
+    g.drawLine (cx-s*18, groundY-s*96, cx+s*19, groundY-s*62, s*.7f);
+    juce::Rectangle<float> buckle (cx+s*4, groundY-s*77, s*9, s*8);
+    g.setColour (juce::Colour (0xff080806)); g.fillRoundedRectangle (buckle, s*1.2f);
+    g.setColour (juce::Colour (0xffa78337)); g.drawRoundedRectangle (buckle, s*1.2f, s*.9f);
+
+    // Coat buttons and repaired seams, deliberately irregular and understated.
+    for (int i=0; i<4; ++i)
+    {
+        const float by = groundY-s*(82.0f-i*17.0f);
+        g.setColour (juce::Colour (0xff050605));
+        g.fillEllipse (cx+s*2.0f, by, s*4.0f, s*4.0f);
+        g.setColour (edge.withAlpha (.68f));
+        g.drawEllipse (cx+s*2.0f, by, s*4.0f, s*4.0f, s*.65f);
+    }
+    juce::Path repair;
+    repair.startNewSubPath (cx-s*46, groundY-s*43);
+    repair.lineTo (cx-s*35, groundY-s*38);
+    repair.lineTo (cx-s*39, groundY-s*27);
+    repair.lineTo (cx-s*49, groundY-s*31);
+    repair.closeSubPath();
+    g.setColour (juce::Colour (0xff29291f)); g.fillPath (repair);
+    g.setColour (juce::Colour (0xff8a8065).withAlpha (.5f));
+    g.strokePath (repair, juce::PathStrokeType (s*.8f));
+    for (int i=0; i<3; ++i)
+    {
+        const float sx = cx-s*(47.0f-i*3.0f);
+        g.drawLine (sx, groundY-s*38, sx+s*5, groundY-s*31, s*.55f);
+    }
+
+    // Separate sleeves and articulated glove fingers give the silhouette more depth.
+    juce::Path leftSleeve;
+    leftSleeve.startNewSubPath (cx-s*27, groundY-s*107);
+    leftSleeve.quadraticTo (cx-s*48, groundY-s*104, cx-s*51, groundY-s*80);
+    leftSleeve.lineTo (cx-s*43, groundY-s*65);
+    leftSleeve.lineTo (cx-s*32, groundY-s*72);
+    leftSleeve.lineTo (cx-s*35, groundY-s*91);
+    leftSleeve.closeSubPath();
+    juce::ColourGradient sleeveShade (juce::Colour (0xff292a23), cx-s*49, groundY-s*100,
+                                      black, cx-s*30, groundY-s*70, false);
+    g.setGradientFill (sleeveShade); g.fillPath (leftSleeve);
+    g.setColour (juce::Colour (0xff5c5a4e).withAlpha (.48f));
+    g.strokePath (leftSleeve, juce::PathStrokeType (s*.9f));
+    juce::Path leftGlove;
+    leftGlove.addRoundedRectangle (cx-s*44, groundY-s*73, s*14, s*18, s*4);
+    g.setColour (juce::Colour (0xff080907)); g.fillPath (leftGlove);
+    for (int i=0; i<3; ++i)
+        g.setColour (juce::Colour (0xff686456).withAlpha (.42f)),
+        g.drawLine (cx-s*(41.0f-i*3.0f), groundY-s*68, cx-s*(40.0f-i*3.0f), groundY-s*59, s*.7f);
+
+    for (int i=0; i<3; ++i)
+    {
+        const float fx = cx+s*(43.0f+i*2.1f);
+        g.setColour (juce::Colour (0xff777263).withAlpha (.42f));
+        g.drawLine (fx, groundY-s*96, fx+s*1.0f, groundY-s*89, s*.7f);
+    }
+
+    // Trouser legs emerge beneath the coat, with worn knee creases and boot laces.
+    juce::Path trousers;
+    trousers.addRoundedRectangle (cx-s*31, groundY-s*28, s*22, s*20, s*4);
+    trousers.addRoundedRectangle (cx+s*8, groundY-s*28, s*22, s*20, s*4);
+    g.setColour (juce::Colour (0xff090a08)); g.fillPath (trousers);
+    g.setColour (juce::Colour (0xff57564b).withAlpha (.38f));
+    g.drawLine (cx-s*27, groundY-s*24, cx-s*20, groundY-s*12, s*.8f);
+    g.drawLine (cx+s*13, groundY-s*24, cx+s*19, groundY-s*12, s*.8f);
+    for (int i=0; i<3; ++i)
+    {
+        const float lx = cx-s*35+i*s*7;
+        g.setColour (juce::Colour (0xff9a8960).withAlpha (.55f));
+        g.drawLine (lx, groundY-s*17, lx+s*5, groundY-s*14, s*.65f);
+    }
+    g.setColour (juce::Colour (0xff6e6857).withAlpha (.48f));
+    g.drawLine (cx+s*17, groundY-s*9, cx+s*37, groundY-s*9, s*.75f);
+
+    // Weathered shovel grip, metal socket and fine scratches in the blade.
+    g.setColour (juce::Colour (0xff080806));
+    g.drawLine (cx+s*72, groundY-s*151, cx+s*82, groundY-s*157, s*8.0f);
+    g.setColour (juce::Colour (0xff927443).withAlpha (.8f));
+    g.drawLine (cx+s*74, groundY-s*151, cx+s*81, groundY-s*155, s*1.1f);
+    g.setColour (juce::Colour (0xffb8ad8d).withAlpha (.45f));
+    g.drawLine (cx+s*86, groundY-s*151, cx+s*101, groundY-s*133, s*.6f);
+    g.setColour (juce::Colour (0xff171812).withAlpha (.7f));
+    g.drawLine (cx+s*91, groundY-s*148, cx+s*99, groundY-s*137, s*.65f);
+    for (int i=0; i<4; ++i)
+    {
+        const float sy = groundY-s*(137.0f+i*4.0f);
+        g.setColour (juce::Colour (0xffd1c6a4).withAlpha (.35f-i*.06f));
+        g.drawLine (cx+s*(84.0f+i), sy, cx+s*(89.0f+i), sy+s*1.6f, s*.55f);
+    }
+
+    // A little weathering on the hat brim and fabric: scuffs, not bright decoration.
+    g.setColour (juce::Colour (0xff8c8062).withAlpha (.32f));
+    g.drawLine (cx-s*38, groundY-s*154, cx-s*23, groundY-s*151, s*.65f);
+    g.drawLine (cx+s*19, groundY-s*151, cx+s*39, groundY-s*154, s*.65f);
+
     // Ragged coat hem and a faint ground shadow anchor the figure in the scene.
     g.setColour (juce::Colour (0xff020302).withAlpha (.75f));
     g.fillEllipse (cx-s*72, groundY-s*5, s*155, s*10);
