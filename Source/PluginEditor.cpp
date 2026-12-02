@@ -1006,8 +1006,13 @@ public:
         }
 
         const float cx = x + width * .5f;
-        const float top = y + 8.0f, bottom = y + height - 8.0f;
-        const float centre = (top + bottom) * .5f;
+        // Use the same exact endpoints for the scale and the thumb. JUCE's
+        // default linear-slider thumb inset otherwise leaves a visible gap at
+        // the lower end of this custom tombstone rail.
+        const float top = y + 13.0f, bottom = y + height - 13.0f;
+        const float markerPos = juce::jmap ((float) slider.getValue(),
+                                            (float) slider.getMinimum(),
+                                            (float) slider.getMaximum(), bottom, top);
         const float trackW = juce::jmin (14.0f, width * .20f);
         const bool hot = slider.isMouseOverOrDragging();
 
@@ -1021,7 +1026,7 @@ public:
         g.setColour (yellowDim.withAlpha (.9f));
         g.drawRoundedRectangle (track, 4.0f, 1.0f);
         // Pitch rail is held by a pair of recessed clamp brackets.
-        for (float yy : { top+5.0f, bottom-5.0f })
+        for (float yy : { top+4.0f, bottom-4.0f })
         {
             juce::Rectangle<float> clamp (cx-trackW*.5f-5.0f, yy-3.0f, trackW+10.0f, 6.0f);
             juce::ColourGradient clampMetal (juce::Colour (0xff92743b), clamp.getX(), clamp.getY(),
@@ -1045,29 +1050,29 @@ public:
 
         // The moving brass tombstone marker snaps exactly to each semitone.
         juce::Path thumb;
-        const float th = 15.0f, tw = juce::jmin (width*.62f, 42.0f);
-        thumb.startNewSubPath (cx, sliderPos-th);
-        thumb.lineTo (cx+tw*.5f, sliderPos-th*.48f);
-        thumb.lineTo (cx+tw*.5f, sliderPos+th*.48f);
-        thumb.lineTo (cx, sliderPos+th);
-        thumb.lineTo (cx-tw*.5f, sliderPos+th*.48f);
-        thumb.lineTo (cx-tw*.5f, sliderPos-th*.48f);
+        const float th = 11.0f, tw = juce::jmin (width*.62f, 42.0f);
+        thumb.startNewSubPath (cx, markerPos-th);
+        thumb.lineTo (cx+tw*.5f, markerPos-th*.48f);
+        thumb.lineTo (cx+tw*.5f, markerPos+th*.48f);
+        thumb.lineTo (cx, markerPos+th);
+        thumb.lineTo (cx-tw*.5f, markerPos+th*.48f);
+        thumb.lineTo (cx-tw*.5f, markerPos-th*.48f);
         thumb.closeSubPath();
         if (hot)
         {
             g.setColour (yellow.withAlpha (.16f));
-            g.fillEllipse (cx-tw*.85f, sliderPos-th*1.45f, tw*1.7f, th*2.9f);
+            g.fillEllipse (cx-tw*.85f, markerPos-th*1.45f, tw*1.7f, th*2.9f);
         }
         g.setColour (juce::Colour (0xff020201));
         g.fillPath (thumb, juce::AffineTransform::translation (1.5f, 2.5f));
-        juce::ColourGradient brass (juce::Colour (0xffffefad), cx-tw*.5f, sliderPos-th,
-                                    juce::Colour (0xff77500d), cx+tw*.5f, sliderPos+th, false);
+        juce::ColourGradient brass (juce::Colour (0xffffefad), cx-tw*.5f, markerPos-th,
+                                    juce::Colour (0xff77500d), cx+tw*.5f, markerPos+th, false);
         g.setGradientFill (brass);
         g.fillPath (thumb);
         g.setColour (juce::Colour (0xffffe9a0).withAlpha (.9f));
         g.strokePath (thumb, juce::PathStrokeType (1.0f));
         g.setColour (juce::Colour (0xff3b290b));
-        g.drawLine (cx-tw*.24f, sliderPos, cx+tw*.24f, sliderPos, 1.2f);
+        g.drawLine (cx-tw*.24f, markerPos, cx+tw*.24f, markerPos, 1.2f);
     }
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&,
@@ -1294,7 +1299,36 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
 
 ZaagForgeAudioProcessorEditor::~ZaagForgeAudioProcessorEditor()
 {
+    // Tear down every message-thread activity and APVTS listener while the
+    // processor is still alive. Some hosts destroy a plug-in immediately after
+    // removing its rack slot; leaving attachments/popup components to unwind
+    // during the base Component destructor can stall that unload path.
     stopTimer();
+
+    easyButton.onClick = nullptr;
+    proButton.onClick = nullptr;
+    randomButton.onClick = nullptr;
+    resetButton.onClick = nullptr;
+    aboutCloseButton.onClick = nullptr;
+
+    satEnableAttachment.reset();
+    for (int band = 0; band < 4; ++band)
+    {
+        satDriveAttachments[(size_t) band].reset();
+        satTypeAttachments[(size_t) band].reset();
+    }
+
+    for (auto& control : controls)
+    {
+        if (control == nullptr)
+            continue;
+        control->slider.setPopupDisplayEnabled (false, false, nullptr);
+        control->sliderAttachment.reset();
+        control->choiceAttachment.reset();
+    }
+
+    transitionItems.clear();
+    incomingTransitionItems.clear();
     setLookAndFeel (nullptr);
 }
 
@@ -2610,8 +2644,10 @@ void ZaagForgeAudioProcessorEditor::resized()
         if (primary[(size_t)slot] == 0)
         {
             const int pitchW = (int)(cardW*.48f);
-            c.slider.setBounds ((int)(x+(cardW-pitchW)*.5f), cy, pitchW, knobH);
-            c.choice.setBounds ((int)(x+(cardW-pitchW)*.5f), cy, pitchW, knobH);
+            const int pitchY = (int)(y+h*.02f);
+            const int pitchH = (int)(h*.80f);
+            c.slider.setBounds ((int)(x+(cardW-pitchW)*.5f), pitchY, pitchW, pitchH);
+            c.choice.setBounds ((int)(x+(cardW-pitchW)*.5f), pitchY, pitchW, pitchH);
         }
         else
         {
