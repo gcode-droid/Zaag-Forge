@@ -38,6 +38,7 @@ private:
     juce::ToggleButton multibandToggle { "MB SAT" };
     std::array<juce::Label, 4> satBandLabels;
     std::array<juce::Slider, 4> satDriveSliders;
+    std::array<float, 4> satBandLevels {};
     std::array<juce::ComboBox, 4> satTypeBoxes;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 4> satDriveAttachments;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 4> satTypeAttachments;

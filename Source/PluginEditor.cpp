@@ -1153,6 +1153,26 @@ void ZaagForgeAudioProcessorEditor::timerCallback()
             magnitude = juce::jmax (magnitude, fftData[(size_t) bin]);
         spectrumData[(size_t) bar] = juce::jlimit (0.0f, 1.0f, std::sqrt (magnitude / 220.0f));
     }
+
+    // Smooth per-band spectrum energy for the animated multiband display.
+    const double visualiserRate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
+    const std::array<float, 5> bandEdgesHz { 20.0f, 120.0f, 650.0f, 3200.0f,
+                                             (float) juce::jmin (20000.0, visualiserRate * 0.49) };
+    auto hzToBucket = [visualiserRate] (float hz)
+    {
+        const double bin = juce::jmax (1.0, (double) hz * 1024.0 / visualiserRate);
+        return juce::jlimit (0, 64, (int) std::round (64.0 * std::log (bin) / std::log (511.0)));
+    };
+    for (int band = 0; band < 4; ++band)
+    {
+        const int first = hzToBucket (bandEdgesHz[(size_t) band]);
+        const int last = juce::jmax (first + 1, hzToBucket (bandEdgesHz[(size_t) band + 1]));
+        float level = 0.0f;
+        for (int bin = first; bin < juce::jmin (last, 64); ++bin)
+            level = juce::jmax (level, spectrumData[(size_t) bin]);
+        auto& smoothed = satBandLevels[(size_t) band];
+        smoothed += (level - smoothed) * (level > smoothed ? 0.34f : 0.12f);
+    }
     repaint();
 }
 
@@ -1538,7 +1558,8 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     const float displayH = H*.125f;
     const float leftX = W*.045f, leftW = W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
-    auto drawDisplay = [&g, this] (juce::Rectangle<float> r, bool spectrum)
+    const bool satActive = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
+    auto drawDisplay = [&g, this, satActive] (juce::Rectangle<float> r, bool spectrum)
     {
         g.setColour (juce::Colour (0xff020402)); g.fillRoundedRectangle (r, 5);
         juce::ColourGradient bezel (juce::Colour (0xff4a3b19), r.getX(), r.getY(),
@@ -1551,16 +1572,71 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
 
         if (spectrum)
         {
+            const float labelH = satActive ? 15.0f : 3.0f;
+            const float controlsH = satActive ? 41.0f : 0.0f;
+            const float plotTop = r.getY() + labelH;
+            const float plotBottom = r.getBottom() - controlsH - 3.0f;
+            const float plotH = juce::jmax (8.0f, plotBottom - plotTop);
             const float barWidth = r.getWidth() / (float) spectrumData.size();
+
+            if (satActive)
+            {
+                const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
+                const std::array<float, 5> edges { 20.0f, 120.0f, 650.0f, 3200.0f,
+                                                   (float) juce::jmin (20000.0, rate * 0.49) };
+                const std::array<juce::Colour, 4> bandColours {
+                    juce::Colour (0xffffb52e), juce::Colour (0xffffd24a),
+                    juce::Colour (0xffe7a52b), juce::Colour (0xffffe477) };
+                auto hzToX = [&] (float hz)
+                {
+                    const double bin = juce::jmax (1.0, (double) hz * 1024.0 / rate);
+                    const float fraction = juce::jlimit (0.0f, 1.0f,
+                        (float) (std::log (bin) / std::log (511.0)));
+                    return r.getX() + fraction * r.getWidth();
+                };
+                const std::array<const char*, 4> names { "LOW", "LOW-MID", "HIGH-MID", "HIGH" };
+                for (int band = 0; band < 4; ++band)
+                {
+                    const float x0 = band == 0 ? r.getX() : hzToX (edges[(size_t) band]);
+                    const float x1 = band == 3 ? r.getRight() : hzToX (edges[(size_t) band + 1]);
+                    const float width = juce::jmax (1.0f, x1 - x0);
+                    const auto colour = bandColours[(size_t) band];
+                    g.setColour (colour.withAlpha (.10f));
+                    g.fillRect (x0, plotTop, width, plotH);
+                    g.setColour (colour.withAlpha (.08f));
+                    g.fillRect (x0, plotBottom - 5.0f, width, 5.0f);
+                    const float activity = satBandLevels[(size_t) band];
+                    const float activityW = width * activity;
+                    g.setColour (colour.withAlpha (.22f));
+                    g.fillRect (x0, plotBottom - 5.0f, activityW, 5.0f);
+                    g.setColour (colour.withAlpha (.95f));
+                    g.fillRect (x0, plotBottom - 2.0f, activityW, 2.0f);
+                    g.setColour (colour.withAlpha (.85f));
+                    g.setFont (juce::Font (juce::FontOptions (8.0f, juce::Font::bold).withName ("Arial")));
+                    g.drawText (names[(size_t) band], (int) x0 + 2, (int) r.getY() + 1,
+                                juce::jmax (12, (int) width - 4), 12, juce::Justification::centred);
+                    if (band > 0)
+                    {
+                        const float cx = x0;
+                        g.setColour (juce::Colour (0xffffe9a0).withAlpha (.8f));
+                        g.drawLine (cx, plotTop, cx, plotBottom, 1.1f);
+                        juce::Path marker;
+                        marker.addTriangle (cx, plotTop - 1.0f, cx - 3.0f, plotTop + 4.0f,
+                                            cx + 3.0f, plotTop + 4.0f);
+                        g.fillPath (marker);
+                    }
+                }
+            }
+
             for (int i=0; i<(int) spectrumData.size(); ++i)
             {
                 const float level = spectrumData[(size_t) i];
-                const float bh = level * r.getHeight() * .88f;
+                const float bh = level * plotH * .88f;
                 const float bx = r.getX() + i * barWidth;
-                g.setColour (yellow.withAlpha (.12f)); 
-                g.fillRect (bx, r.getBottom()-bh, juce::jmax (1.0f, barWidth-1.0f), bh);
+                g.setColour (yellow.withAlpha (satActive ? .19f : .12f));
+                g.fillRect (bx, plotBottom-bh, juce::jmax (1.0f, barWidth-1.0f), bh);
                 g.setColour (yellowHot.withAlpha (.45f + .55f * level));
-                g.fillRect (bx, r.getBottom()-bh, juce::jmax (1.0f, barWidth-1.0f), 2.0f);
+                g.fillRect (bx, plotBottom-bh, juce::jmax (1.0f, barWidth-1.0f), 2.0f);
             }
         }
         else if (visualiserPeak > .0005f)
@@ -1711,14 +1787,30 @@ void ZaagForgeAudioProcessorEditor::resized()
     randomButton.setBounds((int)W-170,22,78,30);
     resetButton.setBounds((int)W-84,22,62,30);
     const float displayY = H*.385f, rightX = W*.475f, rightW = W*.405f;
+    const float displayH = H*.125f;
     multibandToggle.setBounds ((int)(rightX+rightW-92.0f), (int)(displayY-23.0f), 90, 20);
-    const float satY = displayY + H*.125f + 5.0f, satW = rightW / 4.0f;
+    const double rate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
+    const std::array<float, 5> edges { 20.0f, 120.0f, 650.0f, 3200.0f,
+                                       (float) juce::jmin (20000.0, rate * 0.49) };
+    auto hzToX = [&] (float hz)
+    {
+        const double bin = juce::jmax (1.0, (double) hz * 1024.0 / rate);
+        const float fraction = juce::jlimit (0.0f, 1.0f,
+            (float) (std::log (bin) / std::log (511.0)));
+        return rightX + fraction * rightW;
+    };
+    const bool satActiveNow = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     for (int band = 0; band < 4; ++band)
     {
-        const int bx = (int)(rightX + band * satW);
-        satBandLabels[(size_t) band].setBounds (bx+3, (int)satY-14, (int)satW-6, 13);
-        satDriveSliders[(size_t) band].setBounds (bx+3, (int)satY, (int)satW-6, 18);
-        satTypeBoxes[(size_t) band].setBounds (bx+8, (int)satY+19, (int)satW-16, 20);
+        const float x0 = band == 0 ? rightX : hzToX (edges[(size_t) band]);
+        const float x1 = band == 3 ? rightX + rightW : hzToX (edges[(size_t) band + 1]);
+        const int bx = (int) x0, bw = juce::jmax (42, (int) (x1 - x0));
+        satBandLabels[(size_t) band].setBounds (bx+2, (int) displayY+1, bw-4, 12);
+        satDriveSliders[(size_t) band].setBounds (bx+3, (int)(displayY+displayH-40.0f), bw-6, 18);
+        satTypeBoxes[(size_t) band].setBounds (bx+5, (int)(displayY+displayH-21.0f), bw-10, 19);
+        satBandLabels[(size_t) band].setVisible (satActiveNow);
+        satDriveSliders[(size_t) band].setVisible (satActiveNow);
+        satTypeBoxes[(size_t) band].setVisible (satActiveNow);
     }
     title.setBounds(24,20,(int)(W*.46f),82);
     subtitle.setBounds(40,106,(int)(W*.48f),24);
@@ -1728,11 +1820,5 @@ void ZaagForgeAudioProcessorEditor::resized()
     for (auto& module : modules) module.setVisible(false);
     for (auto& note : moduleNotes) note.setVisible(false);
     multibandToggle.setVisible (true);
-    for (int band = 0; band < 4; ++band)
-    {
-        satBandLabels[(size_t) band].setVisible (true);
-        satDriveSliders[(size_t) band].setVisible (true);
-        satTypeBoxes[(size_t) band].setVisible (true);
-    }
 }
 
