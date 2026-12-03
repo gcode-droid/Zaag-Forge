@@ -1127,6 +1127,16 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     lookAndFeel = std::make_unique<GraveyardLookAndFeel>();
     setLookAndFeel (lookAndFeel.get());
 
+   #if defined(ZAAG_HAS_VISUAL_ASSETS)
+    backgroundImage = juce::ImageCache::getFromMemory (BinaryData::background_png, (size_t) BinaryData::background_pngSize);
+    logoImage = juce::ImageCache::getFromMemory (BinaryData::logo_png, (size_t) BinaryData::logo_pngSize);
+    gravediggerImage = juce::ImageCache::getFromMemory (BinaryData::gravedigger_png, (size_t) BinaryData::gravedigger_pngSize);
+    chainTrimImage = juce::ImageCache::getFromMemory (BinaryData::chain_trim_png, (size_t) BinaryData::chain_trim_pngSize);
+    skullImage = juce::ImageCache::getFromMemory (BinaryData::skull_large_png, (size_t) BinaryData::skull_large_pngSize);
+    angelLeftImage = juce::ImageCache::getFromMemory (BinaryData::angel_left_png, (size_t) BinaryData::angel_left_pngSize);
+    angelRightImage = juce::ImageCache::getFromMemory (BinaryData::angel_right_png, (size_t) BinaryData::angel_right_pngSize);
+   #endif
+
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
     title.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (72.0f));
     title.setColour (juce::Label::textColourId, yellow);
@@ -2614,6 +2624,36 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawFittedText (credits, panel.reduced (25.0f).withTrimmedTop (218.0f).withTrimmedBottom (52.0f).toNearestInt(),
                           juce::Justification::centred, 10, 1.12f);
     }
+   #if defined(ZAAG_HAS_VISUAL_ASSETS)
+    // Artwork overlays are painted beneath JUCE child controls, so all existing
+    // sliders, buttons and parameter attachments remain fully interactive.
+    g.saveState();
+    g.setOpacity (0.34f);
+    if (backgroundImage.isValid())
+        g.drawImage (backgroundImage, juce::Rectangle<float> (14.0f, 14.0f, W-28.0f, H-28.0f));
+    g.setOpacity (1.0f);
+    if (logoImage.isValid())
+        g.drawImageWithin (logoImage, 24, 12, (int)(W*.245f), (int)(H*.225f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    if (gravediggerImage.isValid())
+        g.drawImageWithin (gravediggerImage, (int)(W*.325f), 5, (int)(W*.355f), (int)(H*.335f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    g.setOpacity (0.68f);
+    if (chainTrimImage.isValid())
+        g.drawImageWithin (chainTrimImage, (int)(W*.69f), 5, (int)(W*.20f), (int)(H*.105f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    if (skullImage.isValid())
+        g.drawImageWithin (skullImage, 5, (int)(H*.53f), (int)(W*.075f), (int)(H*.18f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    if (angelLeftImage.isValid())
+        g.drawImageWithin (angelLeftImage, 5, (int)(H*.66f), (int)(W*.095f), (int)(H*.27f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    if (angelRightImage.isValid())
+        g.drawImageWithin (angelRightImage, (int)(W*.895f), (int)(H*.66f), (int)(W*.095f), (int)(H*.27f),
+                           juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
+    g.restoreState();
+   #endif
+
 }
 
 void ZaagForgeAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
