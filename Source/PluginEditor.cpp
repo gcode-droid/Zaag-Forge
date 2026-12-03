@@ -1133,6 +1133,28 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     gravediggerImage = juce::ImageCache::getFromMemory (BinaryData::gravedigger_png,
                                                          (size_t) BinaryData::gravedigger_pngSize);
 
+    // Trim transparent padding from the supplied character artwork. This keeps
+    // the visible figure large instead of shrinking it to fit invisible margins.
+    if (gravediggerImage.isValid() && gravediggerImage.hasAlphaChannel())
+    {
+        int left = gravediggerImage.getWidth(), top = gravediggerImage.getHeight();
+        int right = -1, bottom = -1;
+        for (int y = 0; y < gravediggerImage.getHeight(); ++y)
+            for (int x = 0; x < gravediggerImage.getWidth(); ++x)
+                if (gravediggerImage.getPixelAt (x, y).getAlpha() > 12)
+                {
+                    left = juce::jmin (left, x); top = juce::jmin (top, y);
+                    right = juce::jmax (right, x); bottom = juce::jmax (bottom, y);
+                }
+        if (right >= left && bottom >= top)
+        {
+            const int margin = 3;
+            const auto visible = juce::Rectangle<int> (left, top, right-left+1, bottom-top+1)
+                                     .expanded (margin).getIntersection (gravediggerImage.getBounds());
+            gravediggerImage = gravediggerImage.getClippedImage (visible);
+        }
+    }
+
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
     title.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (72.0f));
     title.setColour (juce::Label::textColourId, yellow);
@@ -2199,13 +2221,13 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (driftX,driftY,radius,radius);
     }
 
-    // The replacement character sits entirely inside the header, below the
-    // top-right buttons and above the control workbench. Preserve its aspect ratio.
-    const float characterBob = std::sin (animationFrame * .038f) * 1.1f;
+    // The keeper now occupies the open header bay between the crest and mode
+    // switches. Alpha-trimmed artwork is fitted large, without touching buttons.
+    const float characterBob = std::sin (animationFrame * .038f) * 1.0f;
     if (gravediggerImage.isValid())
         g.drawImageWithin (gravediggerImage,
-                           (int)(W*.815f), (int)(H*.082f + characterBob),
-                           (int)(W*.155f), (int)(H*.115f),
+                           (int)(W*.595f), (int)(8.0f + characterBob),
+                           (int)(W*.145f), 126,
                            juce::RectanglePlacement::centred
                                | juce::RectanglePlacement::onlyReduceInSize);
 
@@ -2229,8 +2251,9 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     // Two central oscilloscope windows, recessed into the metal console.
     const float displayY = easyMode ? H*.745f : H*.385f;
     const float displayH = easyMode ? H*.135f : H*.155f;
-    const float leftX = easyMode ? W*.105f : W*.045f;
-    const float leftW = easyMode ? W*.79f : W*.405f;
+    // Both modes share the dual live displays; EASY keeps its controls simple,
+    // while the spectrum remains visible and MIDI-trigger responsive.
+    const float leftX = W*.045f, leftW = W*.405f;
     const float rightX = W*.475f, rightW = W*.405f;
     const bool satActive = processor.parameters.getRawParameterValue ("sat_enable")->load() >= 0.5f;
     auto drawDisplay = [&g, this, satActive] (juce::Rectangle<float> r, bool spectrum)
@@ -2459,12 +2482,11 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     if (!transitionActive)
     {
         drawDisplay ({leftX, displayY, leftW, displayH}, false);
-        if (!easyMode)
-            drawDisplay ({rightX, displayY, rightW, displayH}, true);
+        drawDisplay ({rightX, displayY, rightW, displayH}, true);
         g.setColour (yellow); g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold).withName ("Arial")));
         g.drawText ("KICK WAVEFORM", (int)leftX+5, (int)displayY-19, 180, 17, juce::Justification::left);
-        if (!easyMode)
-            g.drawText ("FREQUENCY SPECTRUM", (int)rightX+5, (int)displayY-19, 220, 17, juce::Justification::left);
+        g.drawText ("LIVE FREQUENCY SPECTRUM  /  MIDI TRIGGERED", (int)rightX+5,
+                    (int)displayY-19, 320, 17, juce::Justification::left);
     
         // Side-mounted vertical LED meters belong to the expanded PRO workbench.
         if (!easyMode) for (int side=0; side<2; ++side)
