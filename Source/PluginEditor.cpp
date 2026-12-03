@@ -2632,24 +2632,32 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
     if (backgroundImage.isValid())
         g.drawImage (backgroundImage, juce::Rectangle<float> (14.0f, 14.0f, W-28.0f, H-28.0f));
     g.setOpacity (1.0f);
+    // Keep decorative artwork compact and tucked into the frame so it
+    // supports the console instead of competing with the controls.
     if (logoImage.isValid())
-        g.drawImageWithin (logoImage, 24, 12, (int)(W*.245f), (int)(H*.225f),
+        g.drawImageWithin (logoImage, (int)(W*.025f), (int)(H*.025f),
+                           (int)(W*.155f), (int)(H*.135f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     if (gravediggerImage.isValid())
-        g.drawImageWithin (gravediggerImage, (int)(W*.325f), 5, (int)(W*.355f), (int)(H*.335f),
+        g.drawImageWithin (gravediggerImage, (int)(W*.805f), (int)(H*.105f),
+                           (int)(W*.145f), (int)(H*.235f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
-    g.setOpacity (0.68f);
+    g.setOpacity (0.58f);
     if (chainTrimImage.isValid())
-        g.drawImageWithin (chainTrimImage, (int)(W*.69f), 5, (int)(W*.20f), (int)(H*.105f),
+        g.drawImageWithin (chainTrimImage, (int)(W*.825f), (int)(H*.025f),
+                           (int)(W*.135f), (int)(H*.065f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     if (skullImage.isValid())
-        g.drawImageWithin (skullImage, 5, (int)(H*.53f), (int)(W*.075f), (int)(H*.18f),
+        g.drawImageWithin (skullImage, (int)(W*.012f), (int)(H*.555f),
+                           (int)(W*.045f), (int)(H*.105f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     if (angelLeftImage.isValid())
-        g.drawImageWithin (angelLeftImage, 5, (int)(H*.66f), (int)(W*.095f), (int)(H*.27f),
+        g.drawImageWithin (angelLeftImage, (int)(W*.012f), (int)(H*.735f),
+                           (int)(W*.065f), (int)(H*.175f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     if (angelRightImage.isValid())
-        g.drawImageWithin (angelRightImage, (int)(W*.895f), (int)(H*.66f), (int)(W*.095f), (int)(H*.27f),
+        g.drawImageWithin (angelRightImage, (int)(W*.923f), (int)(H*.735f),
+                           (int)(W*.065f), (int)(H*.175f),
                            juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     g.restoreState();
    #endif
