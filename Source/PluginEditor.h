@@ -23,6 +23,7 @@ private:
 
     ZaagForgeAudioProcessor& processor;
     std::unique_ptr<juce::LookAndFeel> lookAndFeel;
+    juce::Image logoImage, gravediggerImage;
     struct Control
     {
         juce::Slider slider;

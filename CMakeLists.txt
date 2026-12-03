@@ -23,9 +23,19 @@ juce_add_plugin(ZAAG_LOOPA
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
+# Embed the two approved header artworks under stable JUCE BinaryData names.
+set(ZAAG_LOOPA_GENERATED_ASSET_DIR "${CMAKE_CURRENT_BINARY_DIR}/zaag_embedded_assets")
+file(MAKE_DIRECTORY "${ZAAG_LOOPA_GENERATED_ASSET_DIR}")
+configure_file(Source/Assets/01_zaag_loopa_logo.png
+               "${ZAAG_LOOPA_GENERATED_ASSET_DIR}/logo.png" COPYONLY)
+configure_file(Source/Assets/02_gravedigger_character.png
+               "${ZAAG_LOOPA_GENERATED_ASSET_DIR}/gravedigger.png" COPYONLY)
+
 juce_add_binary_data(ZAAG_LOOPAAssets
     SOURCES
         Source/Fonts/PirataOne-Regular.ttf
+        "${ZAAG_LOOPA_GENERATED_ASSET_DIR}/logo.png"
+        "${ZAAG_LOOPA_GENERATED_ASSET_DIR}/gravedigger.png"
 )
 
 juce_generate_juce_header(ZAAG_LOOPA)

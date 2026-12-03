@@ -1127,6 +1127,12 @@ ZaagForgeAudioProcessorEditor::ZaagForgeAudioProcessorEditor (ZaagForgeAudioProc
     lookAndFeel = std::make_unique<GraveyardLookAndFeel>();
     setLookAndFeel (lookAndFeel.get());
 
+    // These two PNGs are embedded into the plugin binary by CMake.
+    logoImage = juce::ImageCache::getFromMemory (BinaryData::logo_png,
+                                                  (size_t) BinaryData::logo_pngSize);
+    gravediggerImage = juce::ImageCache::getFromMemory (BinaryData::gravedigger_png,
+                                                         (size_t) BinaryData::gravedigger_pngSize);
+
     title.setText ("ZAAG LOOPA", juce::dontSendNotification);
     title.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (72.0f));
     title.setColour (juce::Label::textColourId, yellow);
@@ -2193,23 +2199,22 @@ void ZaagForgeAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (driftX,driftY,radius,radius);
     }
 
-    // Animated GRAVEDGR-inspired cemetery keeper: shovel, bucket hat and balaclava.
-    // Slow, deliberate keeper nod: a weighted downstroke, a short recovery,
-    // and a restrained counter-motion. The head pauses near neutral between nods.
-    const float keeperPhase = animationFrame * .075f;
-    const float nod = std::sin (keeperPhase) * .105f
-                    + std::sin (keeperPhase * 2.0f) * .022f;
-    const float floatBob = std::sin (animationFrame * .038f) * .65f
-                         + std::sin (keeperPhase) * .28f;
-    const float shoulderShift = std::sin (keeperPhase * .73f) * .014f;
-    const float shovelTension = std::sin (keeperPhase * 1.31f) * .018f;
-    drawGravekeeper (g, W-267.0f, headerBottom+floatBob, 1.0f, nod,
-                     shovelTension, shoulderShift);
+    // The replacement character sits entirely inside the header, below the
+    // top-right buttons and above the control workbench. Preserve its aspect ratio.
+    const float characterBob = std::sin (animationFrame * .038f) * 1.1f;
+    if (gravediggerImage.isValid())
+        g.drawImageWithin (gravediggerImage,
+                           (int)(W*.815f), (int)(H*.082f + characterBob),
+                           (int)(W*.155f), (int)(H*.115f),
+                           juce::RectanglePlacement::centred
+                               | juce::RectanglePlacement::onlyReduceInSize);
 
-    // Header typography and top-right mode/action buttons.
-    g.setColour (yellow);
-    g.setFont (juce::Font (getZaagDisplayTypeface()).withHeight (74.0f));
-    g.drawFittedText ("ZAAG LOOPA", 28, 22, (int)(W*.46f), 83, juce::Justification::left, 1);
+    // Header artwork replaces the old vector wordmark; the subtitle remains.
+    if (logoImage.isValid())
+        g.drawImageWithin (logoImage, 28, 18,
+                           (int)(W*.34f), (int)(H*.125f),
+                           juce::RectanglePlacement::centred
+                               | juce::RectanglePlacement::onlyReduceInSize);
     g.setColour (parchment);
     g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial")));
     g.drawText ("MODULAR ZAAG KICK CONSTRUCTOR  /  SIX FEET UNDER", 42, 108, 620, 22, juce::Justification::left);
