@@ -65,6 +65,10 @@ private:
     int animationFrame = 0;
     float smoothedOutput = 0.0f;
 
+    // Embedded artwork loaded from the optional ZAAG LOOPA PNG asset pack.
+    juce::Image backgroundImage, logoImage, gravediggerImage, chainTrimImage;
+    juce::Image skullImage, angelLeftImage, angelRightImage;
+
     static constexpr int visualiserSize = 1024;
     std::array<float, visualiserSize> waveformData {};
     std::array<float, visualiserSize * 2> fftData {};
