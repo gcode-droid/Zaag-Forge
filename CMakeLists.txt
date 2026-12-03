@@ -23,29 +23,47 @@ juce_add_plugin(ZAAG_LOOPA
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
-# Optional artwork pack. Run scripts/Install-ZaagAssets.ps1 with the PNG ZIP
-# to populate Source/Assets; the project remains buildable without the pack.
+
+# Artwork is stored with descriptive source filenames. Copy it to stable,
+# JUCE-friendly names in the build tree before embedding it in BinaryData.
 set(ZAAG_LOOPA_ASSET_SOURCES
     Source/Fonts/PirataOne-Regular.ttf
 )
-set(ZAAG_LOOPA_VISUAL_ASSETS
-    Source/Assets/background.png
-    Source/Assets/logo.png
-    Source/Assets/gravedigger.png
-    Source/Assets/chain_trim.png
-    Source/Assets/skull_large.png
-    Source/Assets/angel_left.png
-    Source/Assets/angel_right.png
+set(ZAAG_LOOPA_VISUAL_ASSET_MAP
+    "Source/Assets/00_cemetery_background.png|background.png"
+    "Source/Assets/01_zaag_loopa_logo.png|logo.png"
+    "Source/Assets/02_gravedigger_character.png|gravedigger.png"
+    "Source/Assets/05_ornamental_chain_trim.png|chain_trim.png"
+    "Source/Assets/30_skull_large.png|skull_large.png"
+    "Source/Assets/34_angel_statue_left.png|angel_left.png"
+    "Source/Assets/35_angel_statue_right.png|angel_right.png"
 )
 set(ZAAG_LOOPA_HAVE_VISUAL_ASSETS TRUE)
-foreach(asset IN LISTS ZAAG_LOOPA_VISUAL_ASSETS)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${asset}")
+set(ZAAG_LOOPA_GENERATED_ASSET_DIR "${CMAKE_CURRENT_BINARY_DIR}/zaag_embedded_assets")
+file(MAKE_DIRECTORY "${ZAAG_LOOPA_GENERATED_ASSET_DIR}")
+
+foreach(asset_pair IN LISTS ZAAG_LOOPA_VISUAL_ASSET_MAP)
+    string(REPLACE "|" ";" asset_parts "${asset_pair}")
+    list(GET asset_parts 0 source_asset)
+    list(GET asset_parts 1 embedded_name)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${source_asset}")
         set(ZAAG_LOOPA_HAVE_VISUAL_ASSETS FALSE)
     endif()
 endforeach()
+
 if(ZAAG_LOOPA_HAVE_VISUAL_ASSETS)
-    list(APPEND ZAAG_LOOPA_ASSET_SOURCES ${ZAAG_LOOPA_VISUAL_ASSETS})
+    foreach(asset_pair IN LISTS ZAAG_LOOPA_VISUAL_ASSET_MAP)
+        string(REPLACE "|" ";" asset_parts "${asset_pair}")
+        list(GET asset_parts 0 source_asset)
+        list(GET asset_parts 1 embedded_name)
+        set(embedded_asset "${ZAAG_LOOPA_GENERATED_ASSET_DIR}/${embedded_name}")
+        configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${source_asset}" "${embedded_asset}" COPYONLY)
+        list(APPEND ZAAG_LOOPA_ASSET_SOURCES "${embedded_asset}")
+    endforeach()
+else()
+    message(WARNING "ZAAG LOOPA visual PNG pack is incomplete; building without optional artwork.")
 endif()
+
 juce_add_binary_data(ZAAG_LOOPAAssets SOURCES ${ZAAG_LOOPA_ASSET_SOURCES})
 
 juce_generate_juce_header(ZAAG_LOOPA)
