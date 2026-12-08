@@ -18,9 +18,9 @@ float oscSample (double phase, int shape)
     const double p = phase / twoPi;
     switch (shape)
     {
-        case 1: return (float) (2.0 * p - 1.0);                 // saw
-        case 2: return p < 0.5 ? 1.0f : -1.0f;                 // square
-        case 3: return (float) (1.0 - 4.0 * std::abs (p - 0.5)); // triangle
+        case 1: return (float) (2.0 * p - 1.0);
+        case 2: return p < 0.5 ? 1.0f : -1.0f;
+        case 3: return (float) (1.0 - 4.0 * std::abs (p - 0.5));
         default: return (float) std::sin (phase);
     }
 }
@@ -42,6 +42,16 @@ public:
         return dynamic_cast<TimeShiftSound*> (sound) != nullptr;
     }
 
+    juce::ADSR::Parameters getEnvelopeParameters() const
+    {
+        juce::ADSR::Parameters env;
+        env.attack = readParameter (params, "attack");
+        env.decay = readParameter (params, "decay");
+        env.sustain = readParameter (params, "sustain");
+        env.release = readParameter (params, "release");
+        return env;
+    }
+
     void startNote (int midiNote, float velocity, juce::SynthesiserSound*, int) override
     {
         noteHz = juce::MidiMessage::getMidiNoteInHertz (midiNote);
@@ -49,13 +59,8 @@ public:
         for (auto& p : phases)
             p = 0.0;
         filterState = 0.0f;
-        juce::ADSR::Parameters env;
-        env.attack = 0.008f;
-        env.decay = 0.22f;
-        env.sustain = 0.82f;
-        env.release = 0.32f;
         adsr.setSampleRate (getSampleRate());
-        adsr.setParameters (env);
+        adsr.setParameters (getEnvelopeParameters());
         adsr.noteOn();
         pan = 0.18f + 0.64f * (float) ((midiNote * 7) % 13) / 12.0f;
     }
@@ -78,6 +83,10 @@ public:
     {
         if (! isVoiceActive())
             return;
+
+        // APVTS values are sampled once per block so envelope controls remain live
+        // while a note is held, without adding parameter lookups to every sample.
+        adsr.setParameters (getEnvelopeParameters());
 
         const float rawYear = readParameter (params, "year");
         const float depth = readParameter (params, "depth");
@@ -104,8 +113,6 @@ public:
                 break;
             }
 
-            // Era interpolation: early years favour classic analogue-style waves;
-            // later years gradually introduce brighter, denser digital spectra.
             const float digitalBlend = juce::jlimit (0.0f, 1.0f, era * 0.88f);
             float sum = 0.0f;
             for (int v = 0; v < voices; ++v)
@@ -127,10 +134,8 @@ public:
             }
 
             float sample = sum / std::sqrt ((float) voices);
-            const float cutoffNow = juce::jlimit (80.0f, 19000.0f,
-                cutoff * (0.68f + era * 0.82f));
+            const float cutoffNow = juce::jlimit (80.0f, 19000.0f, cutoff * (0.68f + era * 0.82f));
             const float coefficient = 1.0f - std::exp ((float) (-twoPi * cutoffNow / sr));
-            // A small feedback term gives resonance without an unstable filter loop.
             const float resonantInput = sample + (sample - filterState) * resonance * 0.22f;
             filterState += coefficient * (resonantInput - filterState);
             sample = filterState;
@@ -193,6 +198,12 @@ TimeShiftAudioProcessor::APVTS::ParameterLayout TimeShiftAudioProcessor::createP
     addFloat ("width", "Stereo Width", 0.0f, 1.0f, 0.72f, 0.001f);
     addFloat ("reverb", "Reverb", 0.0f, 1.0f, 0.16f, 0.001f);
     addFloat ("output", "Output", -24.0f, 6.0f, -6.0f, 0.01f);
+
+    // Amp ADSR, exposed as proper host-automatable parameters.
+    addFloat ("attack", "Amp Attack", 0.001f, 10.0f, 0.008f, 0.001f);
+    addFloat ("decay", "Amp Decay", 0.001f, 10.0f, 0.22f, 0.001f);
+    addFloat ("sustain", "Amp Sustain", 0.0f, 1.0f, 0.82f, 0.001f);
+    addFloat ("release", "Amp Release", 0.001f, 15.0f, 0.32f, 0.001f);
     return { p.begin(), p.end() };
 }
 

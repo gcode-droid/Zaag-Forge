@@ -12,6 +12,8 @@ public:
 
 private:
     class TimeShiftLookAndFeel;
+    class EnvelopeDisplay;
+
     struct RotaryControl
     {
         juce::Slider slider;
@@ -21,12 +23,13 @@ private:
 
     TimeShiftAudioProcessor& processor;
     std::unique_ptr<TimeShiftLookAndFeel> lookAndFeel;
+    std::unique_ptr<EnvelopeDisplay> envelopeDisplay;
     std::array<std::unique_ptr<RotaryControl>, 9> controls;
+    std::array<std::unique_ptr<RotaryControl>, 4> envelopeControls;
 
-    juce::Label title, subtitle, timelineLabel, yearReadout;
+    juce::Label title, subtitle, timelineLabel, yearReadout, modeLabel, shapeLabel, envelopeTitle;
     juce::Slider yearSlider;
     juce::ComboBox modeChoice, shapeChoice;
-    juce::Label modeLabel, shapeLabel;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> yearAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> shapeAttachment;

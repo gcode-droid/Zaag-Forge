@@ -99,7 +99,7 @@ TimeShiftAudioProcessorEditor::TimeShiftAudioProcessorEditor (TimeShiftAudioProc
     title.setText ("TIME//SHIFT", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (31.0f, juce::Font::bold)));
     title.setColour (juce::Label::textColourId, text);
-    addAndMakeVisible (title);
+    title.setVisible (false); // The vector wordmark is the visible title.
 
     subtitle.setText ("TEMPORAL SYNTHESIS SYSTEM     /     2000 — 2010", juce::dontSendNotification);
     subtitle.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
