@@ -17,8 +17,11 @@ std::unique_ptr<juce::Drawable> loadSvg (const char* name)
 {
     int dataSize = 0;
     if (const char* data = BinaryData::getNamedResource (name, dataSize))
-        return juce::Drawable::createFromSVG (juce::XmlDocument::parse (
-            juce::String::fromUTF8 (data, dataSize)));
+    {
+        auto xml = juce::XmlDocument::parse (juce::String::fromUTF8 (data, dataSize));
+        if (xml != nullptr)
+            return juce::Drawable::createFromSVG (*xml);
+    }
     return {};
 }
 
