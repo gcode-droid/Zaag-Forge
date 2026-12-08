@@ -12,7 +12,6 @@ public:
 
 private:
     class TimeShiftLookAndFeel;
-    class EnvelopeDisplay;
 
     struct RotaryControl
     {
@@ -23,7 +22,6 @@ private:
 
     TimeShiftAudioProcessor& processor;
     std::unique_ptr<TimeShiftLookAndFeel> lookAndFeel;
-    std::unique_ptr<EnvelopeDisplay> envelopeDisplay;
     std::array<std::unique_ptr<RotaryControl>, 9> controls;
     std::array<std::unique_ptr<RotaryControl>, 4> envelopeControls;
 
