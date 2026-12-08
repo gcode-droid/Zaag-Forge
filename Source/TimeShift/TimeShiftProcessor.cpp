@@ -263,7 +263,7 @@ void TimeShiftAudioProcessor::setStateInformation (const void* data, int size)
         parameters.replaceState (state);
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createTimeShiftPluginFilter()
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new TimeShiftAudioProcessor();
 }
