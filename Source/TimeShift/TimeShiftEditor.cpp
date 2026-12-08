@@ -97,22 +97,22 @@ TimeShiftAudioProcessorEditor::TimeShiftAudioProcessorEditor (TimeShiftAudioProc
     setLookAndFeel (lookAndFeel.get());
 
     title.setText ("TIME//SHIFT", juce::dontSendNotification);
-    title.setFont (juce::Font (juce::FontOptions ("Arial", 31.0f, juce::Font::bold)));
+    title.setFont (juce::Font (juce::FontOptions (31.0f).withName ("Arial").withStyle ("Bold")));
     title.setColour (juce::Label::textColourId, text);
     addAndMakeVisible (title);
 
     subtitle.setText ("TEMPORAL SYNTHESIS SYSTEM     /     2000 — 2010", juce::dontSendNotification);
-    subtitle.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+    subtitle.setFont (juce::Font (juce::FontOptions (10.0f).withName ("Arial").withStyle ("Bold")));
     subtitle.setColour (juce::Label::textColourId, muted);
     addAndMakeVisible (subtitle);
 
     timelineLabel.setText ("TIME ENGINE  /  SELECT AN ERA", juce::dontSendNotification);
-    timelineLabel.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+    timelineLabel.setFont (juce::Font (juce::FontOptions (11.0f).withName ("Arial").withStyle ("Bold")));
     timelineLabel.setColour (juce::Label::textColourId, cyan);
     addAndMakeVisible (timelineLabel);
 
     yearReadout.setText ("2010", juce::dontSendNotification);
-    yearReadout.setFont (juce::Font (juce::FontOptions ("Arial", 25.0f, juce::Font::bold)));
+    yearReadout.setFont (juce::Font (juce::FontOptions (25.0f).withName ("Arial").withStyle ("Bold")));
     yearReadout.setColour (juce::Label::textColourId, lime);
     yearReadout.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (yearReadout);
@@ -130,7 +130,7 @@ TimeShiftAudioProcessorEditor::TimeShiftAudioProcessorEditor (TimeShiftAudioProc
     };
 
     modeLabel.setText ("TIME MODE", juce::dontSendNotification);
-    modeLabel.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::bold)));
+    modeLabel.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial").withStyle ("Bold")));
     modeLabel.setColour (juce::Label::textColourId, muted);
     addAndMakeVisible (modeLabel);
     modeChoice.addItem ("CONTINUOUS", 1);
@@ -140,7 +140,7 @@ TimeShiftAudioProcessorEditor::TimeShiftAudioProcessorEditor (TimeShiftAudioProc
         (processor.parameters, "mode", modeChoice);
 
     shapeLabel.setText ("OSC SHAPE", juce::dontSendNotification);
-    shapeLabel.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f, juce::Font::bold)));
+    shapeLabel.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial").withStyle ("Bold")));
     shapeLabel.setColour (juce::Label::textColourId, muted);
     addAndMakeVisible (shapeLabel);
     shapeChoice.addItem ("SINE", 1);
@@ -165,7 +165,7 @@ TimeShiftAudioProcessorEditor::TimeShiftAudioProcessorEditor (TimeShiftAudioProc
         controls[i] = std::make_unique<RotaryControl>();
         auto& c = *controls[i];
         c.label.setText (names[i], juce::dontSendNotification);
-        c.label.setFont (juce::Font (juce::FontOptions ("Arial", 10.0f, juce::Font::bold)));
+        c.label.setFont (juce::Font (juce::FontOptions (10.0f).withName ("Arial").withStyle ("Bold")));
         c.label.setColour (juce::Label::textColourId, text);
         c.label.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (c.label);
@@ -211,7 +211,7 @@ void TimeShiftAudioProcessorEditor::paint (juce::Graphics& g)
     const float trackRight = 1012.0f;
     const float trackY = 218.0f;
     g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f)));
+    g.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial")));
     for (int year = 2000; year <= 2010; ++year)
     {
         const float x = trackLeft + (trackRight - trackLeft) * (float) (year - 2000) / 10.0f;
@@ -238,13 +238,13 @@ void TimeShiftAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (i == 0 ? cyan : (i == 1 ? lime : amber));
         g.fillRect (bays[i].getX(), bays[i].getY(), bays[i].getWidth(), 3.0f);
         g.setColour (text);
-        g.setFont (juce::Font (juce::FontOptions ("Arial", 11.0f, juce::Font::bold)));
+        g.setFont (juce::Font (juce::FontOptions (11.0f).withName ("Arial").withStyle ("Bold")));
         g.drawText (headings[i], bays[i].toNearestInt().withHeight (28).translated (14, 8),
                     juce::Justification::centredLeft);
     }
 
     g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 9.0f)));
+    g.setFont (juce::Font (juce::FontOptions (9.0f).withName ("Arial")));
     g.drawText ("2000  /  EARLY DIGITAL", 48, 116, 190, 15, juce::Justification::centredLeft);
     g.drawText ("2010  /  MODERN WAVE", 830, 116, 190, 15, juce::Justification::centredRight);
     g.setColour (juce::Colour (0x3354d9d2));
@@ -267,7 +267,7 @@ void TimeShiftAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillEllipse (1023.0f, 170.0f, 6.0f, 6.0f);
 
     g.setColour (muted);
-    g.setFont (juce::Font (juce::FontOptions ("Arial", 8.5f)));
+    g.setFont (juce::Font (juce::FontOptions (8.5f).withName ("Arial")));
     g.drawText ("TIME//SHIFT  •  TEMPORAL SYNTHESIS  •  FORGE AUDIO",
                 28, getHeight() - 24, getWidth() - 56, 12, juce::Justification::centred);
 }
