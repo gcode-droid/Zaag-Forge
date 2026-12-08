@@ -25,7 +25,7 @@ private:
     std::array<std::unique_ptr<RotaryControl>, 9> controls;
     std::array<std::unique_ptr<RotaryControl>, 4> envelopeControls;
 
-    juce::Label title, subtitle, timelineLabel, yearReadout, modeLabel, shapeLabel, envelopeTitle;
+    juce::Label subtitle, timelineLabel, yearReadout, modeLabel, shapeLabel, envelopeTitle;
     juce::Slider yearSlider;
     juce::ComboBox modeChoice, shapeChoice;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> yearAttachment;
